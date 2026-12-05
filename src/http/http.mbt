@@ -195,7 +195,7 @@ pub(all) enum Drain {
 fn absorb(buf : Buffer, event : @spec.Event) -> Bool {
   match event {
     HttpRequest(body~, more_body~) => {
-      buf.write_bytes(body[:])
+      buf.write_bytesview(body[:])
       more_body
     }
     _ => false

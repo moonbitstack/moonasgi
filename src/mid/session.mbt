@@ -291,9 +291,9 @@ fn Sessions::unsign(self : Sessions, signed : String, now~ : Int64) -> String? {
 /// with the secret itself keeps one secret usable by several signers.
 fn Sessions::key(self : Sessions) -> Bytes {
   let buf = Buffer()
-  buf.write_bytes(signer_salt[:])
-  buf.write_bytes(b"signer"[:])
-  buf.write_bytes(self.secret[:])
+  buf.write_bytesview(signer_salt[:])
+  buf.write_bytesview(b"signer"[:])
+  buf.write_bytesview(self.secret[:])
   @sha1.hash(buf.to_bytes())
 }
 

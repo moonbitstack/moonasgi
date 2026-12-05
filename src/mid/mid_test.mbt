@@ -84,7 +84,7 @@ fn body(events : Array[@spec.Event]) -> Bytes {
   for e in events {
     match e {
       HttpResponseBody(body~, ..) | WebSocketHttpResponseBody(body~, ..) =>
-        out.write_bytes(body)
+        out.write_bytesview(body)
       _ => ()
     }
   }

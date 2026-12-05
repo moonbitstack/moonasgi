@@ -33,7 +33,7 @@ pub fn latin1_encode(s : String) -> Bytes {
     if code <= 0xff {
       buf.write_byte(code.to_byte())
     } else {
-      buf.write_bytes(@utf8.encode(c.to_string()))
+      buf.write_bytesview(@utf8.encode(c.to_string()))
     }
   }
   buf.to_bytes()

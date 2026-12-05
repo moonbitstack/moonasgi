@@ -112,7 +112,7 @@ pub fn reassemble(events : Array[@spec.Event]) -> TestResponse {
         status = s
         headers = h
       }
-      HttpResponseBody(body=b, more_body=_) => buf.write_bytes(b[:])
+      HttpResponseBody(body=b, more_body=_) => buf.write_bytesview(b[:])
       HttpResponseTrailers(headers=h, more_trailers=_) =>
         for pair in h {
           trailers.push(pair)
@@ -416,7 +416,7 @@ fn reassemble_ws(events : Array[@spec.Event]) -> WsTestSession {
         denial_headers = headers
       }
       WebSocketHttpResponseBody(body~, more_body=_) =>
-        denial_body.write_bytes(body[:])
+        denial_body.write_bytesview(body[:])
       _ => ()
     }
   }

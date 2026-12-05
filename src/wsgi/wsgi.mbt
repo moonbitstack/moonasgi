@@ -57,7 +57,7 @@ async fn serve(
   while true {
     match receive() {
       HttpRequest(body=part, more_body~) => {
-        body.write_bytes(part)
+        body.write_bytesview(part)
         if !more_body {
           break
         }

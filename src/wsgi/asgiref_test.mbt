@@ -87,7 +87,7 @@ async fn vector_reply(
           status = s
           headers = h
         }
-        HttpResponseBody(body=chunk, ..) => out.write_bytes(chunk)
+        HttpResponseBody(body=chunk, ..) => out.write_bytesview(chunk)
         _ => ()
       }
     },
