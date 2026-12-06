@@ -1,3 +1,4 @@
+try { if (performance.getEntriesByType?.("navigation")?.[0]?.type === "reload") sessionStorage.removeItem("moonasgi-theme"); } catch {}
 // moonasgi docs — theme, search, code tinting, table of contents, and the
 // event-timeline player. No dependencies.
 
@@ -15,7 +16,7 @@
 
   /* ---------- theme ---------- */
 
-  const stored = localStorage.getItem("moonasgi-theme");
+  const stored = sessionStorage.getItem("moonasgi-theme");
   if (stored === "light" || stored === "dark") root.setAttribute("data-theme", stored);
 
   const themeBtn = $("#theme-toggle");
@@ -34,7 +35,7 @@
         (!root.hasAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
       const next = dark ? "light" : "dark";
       root.setAttribute("data-theme", next);
-      localStorage.setItem("moonasgi-theme", next);
+      sessionStorage.setItem("moonasgi-theme", next);
       paintThemeButton();
     });
   }
