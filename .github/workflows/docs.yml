@@ -39,7 +39,7 @@ jobs:
       - name: build the site
         run: |
           moon update
-          moon run src/examples/18-trace --target native > docs/assets/traces.json
+          (cd bridges/mid && moon run src/examples/18-trace --target native) > docs/assets/traces.json
           python3 scripts/gen_api.py
           git -c core.autocrlf=false diff --exit-code docs/api.html docs/assets/search.json
 
