@@ -183,7 +183,7 @@ Startup seeds `scope.state` in place. A server copies that map onto every reques
 
 ## Middleware
 
-`mid` wraps any application, whatever built it.
+[`moonbitstack/moonasgi-mid`](bridges/mid) wraps any `AsgiApp` in a composable layer stack (`stack`, `Wrap`, `Layer`).
 
 | Middleware | What it does | Default |
 |:--|:--|:--|
@@ -198,154 +198,7 @@ Startup seeds `scope.state` in place. A server copies that map onto every reques
 | `sessions` | Signs the session into a cookie, and reads it back | 14 days, `SameSite=Lax` |
 | `auth` | Resolves an identity once per connection, onto the scope | no backend |
 
-The stack is a list, first element outermost, and it drives a whole request:
-
-``<!-- nocheck -->
-`moonbit
-let app : @moonasgi.AsgiApp = async fn(_scope, receive, send) {
-  ignore(receive())
-  send(@moonasgi.Event::HttpResponseStart(status=200, headers=[], trailers=false))
-  send(@moonasgi.Event::HttpResponseBody(body=b"ok", more_body=false))
-}
-
-let stacked = @mid.stack(
-  [
-    @mid.server_errors,
-    @mid.TrustedHosts::new(hosts=["example.com"]),
-    @mid.cors,
-    @mid.gzip,
-  ],
-  app,
-)
-
-let statuses : Array[Int32] = []
-for host in ["example.com", "evil.example"] {
-  stacked(
-    @moonasgi.Scope::Http(
-      @moonasgi.HttpScope::new(
-        http_method="GET",
-        path="/",
-        headers=[("host", host)],
-      ),
-    ),
-    async fn() { @moonasgi.Event::HttpRequest(body=b"", more_body=false) },
-    async fn(event) {
-      if event is @moonasgi.Event::HttpResponseStart(status~, ..) {
-        statuses.push(status)
-      }
-    },
-  )
-}
-
-assert_eq(statuses, [200, 400])
-```
-
-Each is a record, so a preset can be adjusted in place — `{ ..@mid.gzip, level: 1 }` says the same as `Gzip::new(level=1)`. Your own middleware is a `Wrap`, or a record implementing `Layer`, and stacks with the rest.
-
-### Telling a client what is left
-
-A rate limit can say so in the answer, in the two fields of `draft-ietf-httpapi-ratelimit-headers`: `RateLimit-Policy` for the quota the policy grants, `RateLimit` for what this request leaves of it. It is off by default, since it costs a header pair on every response.
-
-``<!-- nocheck -->
-`moonbit
-let limited = @mid.RateLimit::new(rate=2.0, burst=8.0, headers=true)
-
-let announced : Array[(String, String)] = []
-limited.wrap(app)(
-  @moonasgi.Scope::Http(
-    @moonasgi.HttpScope::new(
-      http_method="GET",
-      path="/",
-      client=("203.0.113.7", 50000),
-    ),
-  ),
-  async fn() { @moonasgi.Event::HttpRequest(body=b"", more_body=false) },
-  async fn(event) {
-    if event is @moonasgi.Event::HttpResponseStart(headers~, ..) {
-      for header in headers {
-        if header.0.has_prefix("ratelimit") {
-          announced.push(header)
-        }
-      }
-    }
-  },
-)
-
-assert_eq(announced, [
-  ("ratelimit-policy", "\"default\";q=8;w=4"),
-  ("ratelimit", "\"default\";r=7;t=1"),
-])
-```
-
-Eight requests over the four seconds the bucket takes to fill, seven left after this one, and half a second before the eighth returns — a whole number of seconds, so it is written as one. A refused request is told `r=0` and when a request may pass again, the same moment `Retry-After` names. A bucket that refills in under a second has no window the field can state in whole seconds, so the policy carries the quota alone.
-
-The two records are the items of those fields, and `encode` writes one as the field does. A server with its own limiter, or with several policies, uses them without the middleware:
-
-``<!-- nocheck -->
-`moonbit
-let quota : @mid.RateLimitPolicy = {
-  name: "peruser",
-  quota: 100,
-  window: Some(60),
-  unit: None,
-  key: None,
-  extra: [],
-}
-let left : @mid.ServiceLimit = {
-  name: "peruser",
-  remaining: 60,
-  window: Some(58),
-  key: None,
-  extra: [],
-}
-
-assert_eq(quota.encode(), "\"peruser\";q=100;w=60")
-assert_eq(left.encode(), "\"peruser\";r=60;t=58")
-```
-
-A field is a list of items joined with a comma, so a server reporting two policies joins two of them. `key` is a partition key, base64 as the field carries it, and `extra` holds any parameter the specification leaves to the implementation, written as it should appear.
-
-### Sessions and identity
-
-A session lives in the cookie, signed with a secret, so a server keeps nothing: a restart loses no session, and a second server behind the same secret already knows every one of them. `session` is the map a handler reads and writes.
-
-``<!-- nocheck -->
-`moonbit
-let sessions : @mid.Sessions = @mid.Sessions::new(
-  secret=@utf8.encode("a secret only the server knows"),
-)
-
-let login : @moonasgi.AsgiApp = async fn(scope, receive, send) {
-  ignore(receive())
-  @mid.session(scope)["user"] = Json::string("ada")
-  send(
-    @moonasgi.Event::HttpResponseStart(
-      status=303,
-      headers=[("location", "/me")],
-      trailers=false,
-    ),
-  )
-  send(@moonasgi.Event::HttpResponseBody(body=b"", more_body=false))
-}
-```
-
-The signature is the timestamped HMAC form Python's services already use, so a cookie either side wrote the other can read. An emptied session answers with a cookie that has already expired, and a cookie that does not verify is no session at all.
-
-Identity is a separate step, and a backend answers it:
-
-``<!-- nocheck -->
-`moonbit
-let backend : &@mid.Backend = @mid.BackendFn(fn(scope) {
-  match @mid.session(scope).get("user") {
-    Some(name) => @mid.Identity::of(Json::object(Map([("name", name)])))
-    None => @mid.Identity::anonymous()
-  }
-})
-
-let guarded = sessions.wrap(@mid.Auth::new(backend).wrap(login))
-```
-
-`user` and `auth` then sit in `scope.state` for every handler below, holding `null` when nobody was identified. Put the session layer outside the auth layer: the backend sees what it wrote.
+Each middleware is a record, so a preset can be adjusted in place — `{ ..@mid.gzip, level: 1 }` says the same as `Gzip::new(level=1)` — and rate-limit quota headers, signed cookie sessions, and auth backends compose in the same stack (see [`bridges/mid`](bridges/mid)).
 
 ## Several applications behind one
 
@@ -507,13 +360,18 @@ assert_eq(stepped, ["http.response.start", "http.response.body"])
 | `…/lifespan` | `LifespanHandler` and `run_lifespan` |
 | `…/client` | `TestClient` for handlers and WebSocket sessions |
 | `…/cookie` | Request cookie pairs, `Set-Cookie` lines, and a jar |
-| `…/mid` | The middleware stack and the layers above |
 | `…/dispatch` | `mount`, `hosts` and a shared lifespan |
 | `…/wsgi` | A synchronous application on the same events |
 | `…/testing` | A real `AsgiApp` driven in-process, event by event |
 | `…/conform` | The conformance harness and the ordering rules |
 
-The seam carries no transport. `http` writes a JSON reply with the family's JSON codec; `mid` adds a compression package, a regular expression engine and a hash; `testing` and `dispatch` add an async runtime for their event loop.
+### Bridges
+
+| Module | Directory | What it bridges |
+|:--|:--|:--|
+| `moonbitstack/moonasgi-mid` | [`bridges/mid`](bridges/mid) | Application-level middleware stack (`Cors`, `Gzip`, `RateLimit`, `Sessions`, `Auth`) |
+
+The seam carries no transport. `http` writes a JSON reply with the family's JSON codec; `testing` and `dispatch` add an async runtime for their event loop.
 
 ## Examples
 
