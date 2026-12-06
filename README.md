@@ -183,7 +183,7 @@ Startup seeds `scope.state` in place. A server copies that map onto every reques
 
 ## Middleware
 
-[`moonbitstack/moonasgi-mid`](bridges/mid) wraps any `AsgiApp` in a composable layer stack (`stack`, `Wrap`, `Layer`).
+`moonasgi/mid` wraps any `AsgiApp` in a composable layer stack (`stack`, `Wrap`, `Layer`).
 
 | Middleware | What it does | Default |
 |:--|:--|:--|
@@ -198,7 +198,7 @@ Startup seeds `scope.state` in place. A server copies that map onto every reques
 | `sessions` | Signs the session into a cookie, and reads it back | 14 days, `SameSite=Lax` |
 | `auth` | Resolves an identity once per connection, onto the scope | no backend |
 
-Each middleware is a record, so a preset can be adjusted in place — `{ ..@mid.gzip, level: 1 }` says the same as `Gzip::new(level=1)` — and rate-limit quota headers, signed cookie sessions, and auth backends compose in the same stack (see [`bridges/mid`](bridges/mid)).
+Each middleware is a record, so a preset can be adjusted in place — `{ ..@mid.gzip, level: 1 }` says the same as `Gzip::new(level=1)` — and rate-limit quota headers, signed cookie sessions, and auth backends compose in the same stack.
 
 ## Several applications behind one
 
@@ -364,12 +364,7 @@ assert_eq(stepped, ["http.response.start", "http.response.body"])
 | `…/wsgi` | A synchronous application on the same events |
 | `…/testing` | A real `AsgiApp` driven in-process, event by event |
 | `…/conform` | The conformance harness and the ordering rules |
-
-### Bridges
-
-| Module | Directory | What it bridges |
-|:--|:--|:--|
-| `moonbitstack/moonasgi-mid` | [`bridges/mid`](bridges/mid) | Application-level middleware stack (`Cors`, `Gzip`, `RateLimit`, `Sessions`, `Auth`) |
+| `…/mid` | Application-level middleware stack (`Cors`, `Gzip`, `RateLimit`, `Sessions`, `Auth`) |
 
 The seam carries no transport. `http` writes a JSON reply with the family's JSON codec; `testing` and `dispatch` add an async runtime for their event loop.
 

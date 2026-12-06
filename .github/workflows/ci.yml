@@ -52,9 +52,9 @@ jobs:
       - name: examples run
         if: runner.os == 'Linux'
         run: |
-          for dir in src/examples/*/ bridges/mid/src/examples/*/; do
+          for dir in src/examples/*/; do
             if grep -q 'kind: "executable"' "$dir/moon.pkg" && ! grep -q 'supported_targets = "js"' "$dir/moon.pkg"; then
-              (cd "$(echo "$dir" | grep -q '^bridges/mid/' && echo bridges/mid || echo .)" && moon run "${dir#bridges/mid/}" --target native > /dev/null)
+              moon run "$dir" --target native > /dev/null
             fi
           done
 

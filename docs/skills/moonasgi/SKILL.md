@@ -107,8 +107,7 @@ assert_eq(session.texts(), ["echo:hi"])
 
 A layer is a record; `stack` folds a list from the last to the first, so the first entry is outermost and sees the request first, the response last.
 
-``<!-- nocheck -->
-`moonbit
+```moonbit
 let guarded = @mid.stack(
   [
     @mid.server_errors,
@@ -127,8 +126,7 @@ Each preset is a plain value: `{ ..@mid.gzip, level: 1 }` narrows one field and 
 
 A rate limit that answers `429` alone leaves a well-behaved client guessing. `headers=true` adds the two fields of `draft-ietf-httpapi-ratelimit-headers` to every answer: the policy's quota and what this request leaves of it.
 
-``<!-- nocheck -->
-`moonbit
+```moonbit
 let limited = @mid.RateLimit::new(
   rate=2.0,
   burst=8.0,
@@ -141,8 +139,7 @@ That answers `RateLimit-Policy: "permin";q=8;w=4` and `RateLimit: "permin";r=7;t
 
 A server with its own limiter builds the fields from the two records instead — `@mid.RateLimitPolicy` and `@mid.ServiceLimit`, each with `encode`:
 
-``<!-- nocheck -->
-`moonbit
+```moonbit
 let policy : @mid.RateLimitPolicy = {
   name: "peruser",
   quota: 100,

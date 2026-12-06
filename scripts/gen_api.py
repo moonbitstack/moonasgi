@@ -33,7 +33,7 @@ PACKAGES = [
     ("moonbitstack/moonasgi/cookie", "src/cookie",
      "Cookies on the wire: a request's pairs, a `Set-Cookie` line with its attributes, and a "
      "jar that files each cookie under the host and path it belongs to."),
-    ("moonbitstack/moonasgi-mid", "bridges/mid/src",
+    ("moonbitstack/moonasgi/mid", "src/mid",
      "Application-level middleware, each one a record implementing `Layer`, stackable in "
      "any order."),
     ("moonbitstack/moonasgi/dispatch", "src/dispatch",

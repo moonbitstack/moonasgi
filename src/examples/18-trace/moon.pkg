@@ -1,7 +1,11 @@
 import {
-  "moonbitstack/moonasgi-mid" @mid,
+  "moonbitstack/moonasgi",
+  "moonbitstack/moonasgi/dispatch",
+  "moonbitstack/moonasgi/mid",
   "moonbitstack/moonasgi/spec",
+  "moonbitstack/moonasgi/wsgi",
   "moonbitlang/async",
+  "moonbitlang/core/encoding/utf8",
 }
 
 pkgtype(kind: "executable")

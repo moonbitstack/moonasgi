@@ -1,14 +1,11 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitstack/moonasgi-mid/examples/18-trace"
+package "moonbitstack/moonasgi/examples/14-stack"
 
 // Values
 
 // Errors
 
 // Types and methods
-type Driver
-
-type Rec
 
 // Type aliases
 
