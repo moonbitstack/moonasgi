@@ -200,7 +200,8 @@ Startup seeds `scope.state` in place. A server copies that map onto every reques
 
 The stack is a list, first element outermost, and it drives a whole request:
 
-```moonbit
+``<!-- nocheck -->
+`moonbit
 let app : @moonasgi.AsgiApp = async fn(_scope, receive, send) {
   ignore(receive())
   send(@moonasgi.Event::HttpResponseStart(status=200, headers=[], trailers=false))
@@ -245,7 +246,8 @@ Each is a record, so a preset can be adjusted in place — `{ ..@mid.gzip, level
 
 A rate limit can say so in the answer, in the two fields of `draft-ietf-httpapi-ratelimit-headers`: `RateLimit-Policy` for the quota the policy grants, `RateLimit` for what this request leaves of it. It is off by default, since it costs a header pair on every response.
 
-```moonbit
+``<!-- nocheck -->
+`moonbit
 let limited = @mid.RateLimit::new(rate=2.0, burst=8.0, headers=true)
 
 let announced : Array[(String, String)] = []
@@ -279,7 +281,8 @@ Eight requests over the four seconds the bucket takes to fill, seven left after 
 
 The two records are the items of those fields, and `encode` writes one as the field does. A server with its own limiter, or with several policies, uses them without the middleware:
 
-```moonbit
+``<!-- nocheck -->
+`moonbit
 let quota : @mid.RateLimitPolicy = {
   name: "peruser",
   quota: 100,
@@ -306,7 +309,8 @@ A field is a list of items joined with a comma, so a server reporting two polici
 
 A session lives in the cookie, signed with a secret, so a server keeps nothing: a restart loses no session, and a second server behind the same secret already knows every one of them. `session` is the map a handler reads and writes.
 
-```moonbit
+``<!-- nocheck -->
+`moonbit
 let sessions : @mid.Sessions = @mid.Sessions::new(
   secret=@utf8.encode("a secret only the server knows"),
 )
@@ -329,7 +333,8 @@ The signature is the timestamped HMAC form Python's services already use, so a c
 
 Identity is a separate step, and a backend answers it:
 
-```moonbit
+``<!-- nocheck -->
+`moonbit
 let backend : &@mid.Backend = @mid.BackendFn(fn(scope) {
   match @mid.session(scope).get("user") {
     Some(name) => @mid.Identity::of(Json::object(Map([("name", name)])))

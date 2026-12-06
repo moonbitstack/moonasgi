@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitstack/moonasgi/mid"
+package "moonbitstack/moonasgi-mid"
 
 import {
   "moonbitlang/core/debug",

@@ -1,6 +1,6 @@
 import {
   "moonbitstack/moonasgi",
-  "moonbitstack/moonasgi/mid",
+  "moonbitstack/moonasgi-mid" @mid,
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/testing",
   "moonbitlang/async",

@@ -1,6 +1,6 @@
 import {
   "moonbitstack/moonasgi/dispatch",
-  "moonbitstack/moonasgi/mid",
+  "moonbitstack/moonasgi-mid" @mid,
   "moonbitstack/moonasgi/testing",
   "moonbitstack/moonasgi/spec",
   "moonbitlang/core/encoding/utf8",

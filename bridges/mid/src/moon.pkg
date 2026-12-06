@@ -23,7 +23,7 @@ import {
 }
 
 import {
-  "moonbitstack/moonasgi/mid",
+  "moonbitstack/moonasgi-mid" @mid,
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/cookie",
   "moonbitstack/moonbase/base64",
