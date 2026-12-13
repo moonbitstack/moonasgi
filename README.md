@@ -247,6 +247,8 @@ assert_eq(bodies, ["api"])
 
 The lifespan reaches every application behind the dispatcher: startup in order, shutdown in reverse, and one failed startup fails the whole boot.
 
+`moonasgi/sse` wraps `moonhttp/sse` for ASGI handlers (`start`, `push`, `finish`, `respond`, `parse_body`).
+
 ## Synchronous applications
 
 ```moonbit
