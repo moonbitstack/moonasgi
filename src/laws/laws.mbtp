@@ -1,0 +1,3 @@
+predicate valid_http_status(code : Int) {
+  code >= 100 && code <= 599
+}

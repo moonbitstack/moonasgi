@@ -163,3 +163,8 @@ A field is a list of items joined with `,`; `unit` is `"content-bytes"` or `"con
 - A `Handler` is lifted by `to_asgi`; anything that needs more than one response event must be written as an `AsgiApp` directly, or returned as a `StreamingResponse`.
 - `dispatch.mount` matches whole segments and rewrites `path`, `raw_path` and `root_path`; the mounted application never sees the prefix in `path`.
 - The quota fields count whole seconds: `t` is until the next request may pass, not until the bucket is full, and a policy whose window is under a second carries no `w` rather than a rounded-up lie.
+
+
+## Formal invariants & testing
+
+`moonbitstack/moonasgi/laws` verifies HTTP status clamping (`clamp_status`), redirect detection (`is_redirect`), and request body budget bounds (`remaining_body_budget`) with `moon prove src/laws`. Wire handlers with `@moondi` scoped containers and test via `@moontest` + `TestClient`.
