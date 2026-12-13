@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonasgi/sse"
+
+import {
+  "moonbitstack/moonasgi/spec",
+}
+
+// Values
+pub async fn finish(async (@spec.Event) -> Unit) -> Unit
+
+pub fn headers(extra? : Array[(String, String)]) -> Array[(String, String)]
+
+pub let media_type : String
+
+pub fn parse_body(BytesView, raw? : Bool) -> Array[@moonbitstack/moonhttp/sse.Event]
+
+pub async fn push(async (@spec.Event) -> Unit, @moonbitstack/moonhttp/sse.Event, more_body? : Bool) -> Unit
+
+pub async fn respond(async (@spec.Event) -> Unit, ArrayView[@moonbitstack/moonhttp/sse.Event], status? : Int32, extra? : Array[(String, String)]) -> Unit
+
+pub async fn start(async (@spec.Event) -> Unit, status? : Int32, extra? : Array[(String, String)]) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

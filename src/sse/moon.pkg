@@ -1,0 +1,13 @@
+// Server-Sent Events (SSE) ASGI helpers backed by moonhttp/sse.
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitstack/moonasgi/spec",
+  "moonbitstack/moonhttp/sse",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitstack/moonasgi/spec",
+  "moonbitstack/moonasgi/sse",
+  "moonbitstack/moonhttp/sse" @hsse,
+} for "test"
