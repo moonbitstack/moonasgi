@@ -91,3 +91,32 @@ jobs:
         run: |
           python3 scripts/gen_api.py || python scripts/gen_api.py
           git -c core.autocrlf=false diff --exit-code docs/api.html docs/assets/search.json
+
+  conformance:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: install-unix
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: post install
+        run: |
+          moon version --all
+          moon update
+
+      - name: ASGI, session, and WSGI conformance
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet starlette itsdangerous
+          PYTHONPATH=scripts /tmp/venv/bin/python -c "import gen_session_vectors as g; c = g.starlette_cookie('secret', {'user': 'ada'}, 1700000000); assert not g.unsign('secret', c).startswith('REFUSED'); print('vectors ok:', len(g.SIGNATURES), len(g.COOKIES))"
+          moon test src/conform src/mid src/sse src/wsgi --target all
+
+      - name: formal proof (moon prove)
+        run: |
+          sudo apt-get update && sudo apt-get install -y z3
+          moon prove src/laws

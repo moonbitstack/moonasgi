@@ -407,6 +407,11 @@ moon run src/examples/00-hello
 
 </details>
 
+## Conformance
+
+- **ASGI 3.0 & ordering invariants**: Built-in `@moonasgi.run_conformance()` runs 436 protocol round-trip and event-ordering checks.
+- **Starlette / `itsdangerous` & WSGI differential vectors**: `scripts/gen_session_vectors.py` and `scripts/gen_wsgi_vectors.py` cross-check signed session cookies and WSGI scope mappings against `starlette` and `itsdangerous` in CI, alongside `moon prove src/laws`.
+
 ## License
 
 Apache-2.0.
