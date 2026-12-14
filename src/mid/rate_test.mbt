@@ -147,3 +147,62 @@ async test "rate limit: the fields leave a WebSocket to pass through" {
   app(scope, fn() { WebSocketConnect }, fn(_) { () })
   assert_eq(seen.val, true)
 }
+
+///|
+priv struct FakeSharedBuckets {
+  entries : Map[String, (@moonward.Tokens, Int64)]
+  mut fail_once : Bool
+}
+
+///|
+impl @mid.Buckets for FakeSharedBuckets with fn load(self, key) {
+  self.entries.get(key)
+}
+
+///|
+impl @mid.Buckets for FakeSharedBuckets with fn store(
+  self,
+  key,
+  tokens,
+  expected_version~,
+) {
+  if self.fail_once {
+    self.fail_once = false
+    return false
+  }
+  let current = match self.entries.get(key) {
+    Some((_, v)) => v
+    None => 0L
+  }
+  if current != expected_version {
+    return false
+  }
+  self.entries[key] = (tokens, current + 1L)
+  true
+}
+
+///|
+async test "rate limit: custom Buckets store enforces quota and retries CAS contention" {
+  let now = Ref(0L)
+  let store : FakeSharedBuckets = { entries: Map([]), fail_once: true, }
+  let app = @mid.RateLimit::new(
+    rate=2.0,
+    burst=2.0,
+    headers=true,
+    clock=() => now.val,
+    buckets=store,
+  ).wrap(hello)
+  // First request hits one simulated CAS miss, retries, and succeeds.
+  let (s1, h1) = start(drive(app, from_peer("10.0.0.2", [])))
+  assert_eq(s1, 200)
+  assert_eq(value(h1, "ratelimit"), Some("\"default\";r=1;t=1"))
+  // Second request drains burst.
+  let (s2, h2) = start(drive(app, from_peer("10.0.0.2", [])))
+  assert_eq(s2, 200)
+  assert_eq(value(h2, "ratelimit"), Some("\"default\";r=0;t=1"))
+  // Third request is refused 429 with Retry-After and RateLimit headers.
+  let (s3, h3) = start(drive(app, from_peer("10.0.0.2", [])))
+  assert_eq(s3, 429)
+  assert_eq(value(h3, "retry-after"), Some("1"))
+  assert_eq(value(h3, "ratelimit"), Some("\"default\";r=0;t=1"))
+}

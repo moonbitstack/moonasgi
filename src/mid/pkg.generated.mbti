@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitstack/moonasgi/spec",
+  "moonbitstack/moonward",
 }
 
 // Values
@@ -128,8 +129,9 @@ pub(all) struct RateLimit {
   clock : () -> Int64
   headers : Bool
   name : String
+  buckets : &Buckets?
 }
-pub fn RateLimit::new(rate? : Double, burst? : Double, clients? : Int32, key? : (@spec.Scope) -> String?, clock? : () -> Int64, headers? : Bool, name? : String) -> Self
+pub fn RateLimit::new(rate? : Double, burst? : Double, clients? : Int32, key? : (@spec.Scope) -> String?, clock? : () -> Int64, headers? : Bool, name? : String, buckets? : &Buckets) -> Self
 pub fn RateLimit::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
 pub impl Layer for RateLimit
 
@@ -203,6 +205,11 @@ pub impl Layer for Wrap
 // Traits
 pub(open) trait Backend {
   fn authenticate(Self, @spec.Scope) -> Identity
+}
+
+pub(open) trait Buckets {
+  async fn load(Self, String) -> (@moonward.Tokens, Int64)?
+  async fn store(Self, String, @moonward.Tokens, expected_version~ : Int64) -> Bool
 }
 
 pub(open) trait Layer {

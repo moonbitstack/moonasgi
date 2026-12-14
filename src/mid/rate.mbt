@@ -1,4 +1,15 @@
 ///|
+/// Shared token-bucket storage for multi-process rate limiting (compare-and-set).
+///
+/// Implementations store `(Tokens, version)` per client key: `load` returns `None` for
+/// an unseen client, and `store` atomically updates the bucket only when its current
+/// version matches `expected_version`.
+pub(open) trait Buckets {
+  async fn load(Self, String) -> (@moonward.Tokens, Int64)?
+  async fn store(Self, String, @moonward.Tokens, expected_version~ : Int64) -> Bool
+}
+
+///|
 /// Requests per client, as a token bucket: `rate` a second on average, with bursts of
 /// up to `burst` after a quiet spell. A request that finds its client's bucket empty is
 /// answered `429` with `Retry-After`, without calling the application. WebSocket and
@@ -30,6 +41,8 @@ pub(all) struct RateLimit {
   /// The policy name both fields carry: what a client matches what is left against
   /// the quota it was granted under.
   name : String
+  /// Optional shared bucket store; `None` keeps an in-process map.
+  buckets : &Buckets?
 }
 
 ///|
@@ -53,6 +66,7 @@ pub let rate_limit : RateLimit = {
   clock: () => (@env.now() * 1_000_000UL).reinterpret_as_int64(),
   headers: false,
   name: "default",
+  buckets: None,
 }
 
 ///|
@@ -64,8 +78,9 @@ pub fn RateLimit::new(
   clock~ : () -> Int64 = rate_limit.clock,
   headers~ : Bool = rate_limit.headers,
   name~ : String = rate_limit.name,
+  buckets? : &Buckets,
 ) -> RateLimit {
-  { rate, burst, clients, key, clock, headers, name, }
+  { rate, burst, clients, key, clock, headers, name, buckets, }
 }
 
 ///|
@@ -86,6 +101,54 @@ pub impl Layer for RateLimit with fn wrap(self, app) {
       return
     }
     let now = (self.clock)()
+    if self.buckets is Some(store) {
+      let template = @moonward.Bucket::new(self.rate, burst=capacity, now~)
+      for _ in 0..<8 {
+        let (tokens, version) = match store.load(who) {
+          Some(pair) => pair
+          None => (template.opening(now), 0L)
+        }
+        let grant = template.step(tokens, now)
+        if !store.store(who, grant.state, expected_version=version) {
+          continue
+        }
+        if grant.granted {
+          match policy {
+            Some(field) =>
+              app(
+                scope,
+                receive,
+                advertised(
+                  send,
+                  field,
+                  self.service_limit_of_tokens(grant.state.tokens, capacity),
+                ),
+              )
+            None => app(scope, receive, send)
+          }
+        } else {
+          let wait = grant.wait.nanos
+          let seconds = ((wait + 999_999_999L) / 1_000_000_000L).max(1L)
+          let headers = [("retry-after", seconds.to_string())]
+          match policy {
+            Some(field) => {
+              headers.push(("ratelimit-policy", field))
+              headers.push(
+                (
+                  "ratelimit",
+                  self.service_limit_of_tokens(grant.state.tokens, capacity),
+                ),
+              )
+            }
+            None => ()
+          }
+          respond(send, 429, headers, "Too Many Requests")
+        }
+        return
+      }
+      respond(send, 429, [("retry-after", "1")], "Too Many Requests")
+      return
+    }
     let bucket = match buckets.get(who) {
       Some(bucket) => bucket
       None => {
@@ -171,6 +234,23 @@ fn RateLimit::service_limit(
   } else {
     let span = bucket.next(now, n=(remaining + 1).to_double())
     Some(ceil_seconds(span.nanos.to_double() / 1.0e9))
+  }
+  ServiceLimit::{ name: self.name, remaining, window, key: None, extra: [], }.encode()
+}
+
+///|
+fn RateLimit::service_limit_of_tokens(
+  self : RateLimit,
+  raw_tokens : Double,
+  capacity : Double,
+) -> String {
+  let tokens = raw_tokens.max(0.0)
+  let remaining = tokens.to_int64()
+  let window = if self.rate <= 0.0 || (remaining + 1).to_double() > capacity {
+    None
+  } else {
+    let deficit = ((remaining + 1).to_double() - tokens).max(0.0)
+    Some(ceil_seconds(deficit / self.rate))
   }
   ServiceLimit::{ name: self.name, remaining, window, key: None, extra: [], }.encode()
 }
