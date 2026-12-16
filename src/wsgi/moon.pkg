@@ -2,6 +2,7 @@
 // starter and the adapter (PEP 3333).
 import {
   "moonbitstack/moonasgi/spec",
+  "moonbitstack/moonsync/fiber",
   "moonbitlang/core/string",
 }
 

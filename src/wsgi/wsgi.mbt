@@ -135,3 +135,153 @@ async fn failure(send : @spec.Send) -> Unit {
   )
   send(HttpResponseBody(body=b"Internal Server Error", more_body=false))
 }
+
+///|
+/// Failure raised by `from_asgi` when bridging an ASGI application to WSGI.
+pub suberror BridgeError {
+  ReentrantBridge
+  MissingResponseStart
+}
+
+///|
+priv enum BridgeYield {
+  Start(Int32, Array[(String, String)])
+  Body(Bytes, Bool)
+  Failed(Error)
+}
+
+///|
+let in_asgi_bridge : Ref[Bool] = Ref(false)
+
+///|
+fn reason_phrase(status : Int32) -> String {
+  match status {
+    200 => "OK"
+    201 => "Created"
+    202 => "Accepted"
+    204 => "No Content"
+    301 => "Moved Permanently"
+    302 => "Found"
+    304 => "Not Modified"
+    307 => "Temporary Redirect"
+    308 => "Permanent Redirect"
+    400 => "Bad Request"
+    401 => "Unauthorized"
+    403 => "Forbidden"
+    404 => "Not Found"
+    405 => "Method Not Allowed"
+    409 => "Conflict"
+    413 => "Content Too Large"
+    422 => "Unprocessable Content"
+    429 => "Too Many Requests"
+    500 => "Internal Server Error"
+    502 => "Bad Gateway"
+    503 => "Service Unavailable"
+    _ => "Status"
+  }
+}
+
+///|
+/// Adapt an ASGI `AsgiApp` into a synchronous `WsgiApp` using `moonsync/fiber`
+/// (`CoroFiber`), running on all four targets without OS event-loop re-creation.
+///
+/// Refuses reentrant calls (`ReentrantBridge`) if invoked while another
+/// `from_asgi` fiber step is actively executing on the stack.
+pub fn from_asgi(app : @spec.AsgiApp) -> WsgiApp {
+  (environ, start_response) => {
+    if in_asgi_bridge.val {
+      raise ReentrantBridge
+    }
+    let scope : @spec.Scope = @spec.Scope::Http(environ.to_http_scope())
+    let req_body = environ.input
+    let mut sent_req = false
+    let fib : @fiber.CoroFiber[BridgeYield] = @fiber.CoroFiber::new(async fn(
+      y,
+    ) {
+      let receive : @spec.Receive = fn() {
+        if !sent_req {
+          sent_req = true
+          @spec.Event::HttpRequest(body=req_body, more_body=false)
+        } else {
+          @spec.Event::HttpDisconnect
+        }
+      }
+      let send : @spec.Send = async fn(ev) {
+        match ev {
+          HttpResponseStart(status~, headers~, trailers~) => {
+            let _ = trailers
+            y.yield_(Start(status, headers))
+          }
+          HttpResponseBody(body~, more_body~) => y.yield_(Body(body, more_body))
+          _ => ()
+        }
+      }
+      app(scope, receive, send) catch {
+        err => y.yield_(Failed(err))
+      }
+    })
+    let step = () => {
+      in_asgi_bridge.val = true
+      let out = fib.resume_()
+      in_asgi_bridge.val = false
+      out
+    }
+    let pending_chunks : Array[Bytes] = []
+    let mut started = false
+    let mut ended = false
+    while !started {
+      match step() {
+        Some(Start(status, headers)) => {
+          let _ = start_response("\{status} \{reason_phrase(status)}", headers)
+          started = true
+        }
+        Some(Body(chunk, more_body)) => {
+          if !chunk.is_empty() {
+            pending_chunks.push(chunk)
+          }
+          if !more_body {
+            ended = true
+            break
+          }
+        }
+        Some(Failed(err)) => raise err
+        None => break
+      }
+    }
+    if !started {
+      raise MissingResponseStart
+    }
+    let mut pend_idx : Int32 = 0
+    Iter::Iter(fn() {
+      if pend_idx < pending_chunks.length() {
+        let c = pending_chunks[pend_idx]
+        pend_idx += 1
+        return Some(c)
+      }
+      if ended || fib.is_done() {
+        return None
+      }
+      while true {
+        match step() {
+          Some(Body(chunk, more_body)) => {
+            if !more_body {
+              ended = true
+            }
+            if !chunk.is_empty() {
+              return Some(chunk)
+            }
+            if ended {
+              return None
+            }
+          }
+          Some(Failed(_)) | None => {
+            ended = true
+            return None
+          }
+          Some(Start(_, _)) => ()
+        }
+      }
+      None
+    })
+  }
+}

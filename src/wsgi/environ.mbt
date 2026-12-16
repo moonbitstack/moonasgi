@@ -130,3 +130,55 @@ pub fn Environ::to_map(self : Environ) -> Map[String, String] {
   }
   out
 }
+
+///|
+/// Convert this WSGI `Environ` back into an ASGI `HttpScope`.
+pub fn Environ::to_http_scope(self : Environ) -> @spec.HttpScope {
+  let http_version = if self.server_protocol.has_prefix("HTTP/") {
+    self.server_protocol.exact_view(start=5).to_owned()
+  } else {
+    "1.1"
+  }
+  let scheme = if self.url_scheme == "" { "http" } else { self.url_scheme }
+  let server_port = if self.server_port == "" {
+    None
+  } else {
+    Some(@string.parse_int(self.server_port)) catch {
+      _ => None
+    }
+  }
+  let server : (String, Int32?)? = if self.server_name == "" {
+    None
+  } else {
+    Some((self.server_name, server_port))
+  }
+  let client : (String, Int32)? = if self.remote_addr == "" {
+    None
+  } else {
+    let rp = @string.parse_int(self.remote_port) catch { _ => 0 }
+    Some((self.remote_addr, rp))
+  }
+  {
+    http_version,
+    http_method: if self.request_method == "" {
+      "GET"
+    } else {
+      self.request_method
+    },
+    scheme,
+    path: if self.path_info == "" {
+      "/"
+    } else {
+      self.path_info
+    },
+    raw_path: None,
+    query_string: @spec.latin1_encode(self.query_string),
+    root_path: self.script_name,
+    headers: self.headers,
+    client,
+    server,
+    asgi: @spec.AsgiVersion::http(),
+    extensions: @spec.Extensions::none(),
+    state: Map([]),
+  }
+}

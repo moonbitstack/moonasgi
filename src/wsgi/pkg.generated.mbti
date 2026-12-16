@@ -7,9 +7,15 @@ import {
 }
 
 // Values
+pub fn from_asgi(async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> (Environ, (String, Array[(String, String)]) -> (Bytes) -> Unit) -> Iter[Bytes] raise
+
 pub fn to_asgi((Environ, (String, Array[(String, String)]) -> (Bytes) -> Unit) -> Iter[Bytes] raise) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
 
 // Errors
+pub suberror BridgeError {
+  ReentrantBridge
+  MissingResponseStart
+}
 
 // Types and methods
 #derive(Eq, @debug.Debug)
@@ -33,6 +39,7 @@ pub fn Environ::equal(Self, Self) -> Bool
 pub fn Environ::header(Self, String) -> String?
 pub fn Environ::not_equal(Self, Self) -> Bool
 pub fn Environ::of(@spec.HttpScope, Bytes) -> Self
+pub fn Environ::to_http_scope(Self) -> @spec.HttpScope
 pub fn Environ::to_map(Self) -> Map[String, String]
 pub fn Environ::to_repr(Self) -> @debug.Repr
 
