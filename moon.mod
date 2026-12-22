@@ -1,6 +1,6 @@
 name = "moonbitstack/moonasgi"
 
-version = "0.14.2"
+version = "0.15.0"
 
 readme = "README.md"
 
@@ -43,7 +43,9 @@ keywords = [
   "framework",
   "async",
   "starlette",
-  "moonbit",
+  "asgiref",
+  "uvicorn",
+  "hypercorn",
 ]
 
 description = "ASGI 3.0 for MoonBit: the interface between servers and frameworks."

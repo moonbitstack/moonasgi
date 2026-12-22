@@ -7,4 +7,5 @@ test "moonasgi formal laws" {
   assert_false(@laws.is_redirect(200))
   assert_eq(@laws.remaining_body_budget(1024, 256), 768)
   assert_eq(@laws.remaining_body_budget(1024, 2048), 0)
+  assert_true(@laws.status_in_valid_range(500))
 }

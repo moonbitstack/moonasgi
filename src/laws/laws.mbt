@@ -33,3 +33,13 @@ pub fn remaining_body_budget(
     limit - received
   }
 }
+
+///|
+pub fn status_in_valid_range(
+  code : Int32,
+) -> Bool where {
+  proof_require: valid_http_status(code),
+  proof_ensure: r => r,
+} {
+  code >= 100 && code <= 599
+}

@@ -8,6 +8,8 @@ pub fn is_redirect(Int32) -> Bool
 
 pub fn remaining_body_budget(Int32, Int32) -> Int32
 
+pub fn status_in_valid_range(Int32) -> Bool
+
 // Errors
 
 // Types and methods
