@@ -36,12 +36,12 @@ pub extend Refused with Eq::{not_equal, equal}
 /// `send`, come out with `receive`, and `wait` waits for the application to return. An error the
 /// application raises comes out of the next `send`, `receive` or `wait`, after the events it sent
 /// before failing. Made by `communicate`, which owns the application's task.
-pub struct Communicator {
-  priv inbound : @aqueue.Queue[@spec.Event]
-  priv outbound : @deque.Deque[@spec.Event]
-  priv arrived : @cond_var.Cond
-  priv mut ended : Result[Unit, Error]?
-  priv timeout : Int32
+struct Communicator {
+  inbound : @aqueue.Queue[@spec.Event]
+  outbound : @deque.Deque[@spec.Event]
+  arrived : @cond_var.Cond
+  mut ended : Result[Unit, Error]?
+  timeout : Int32
 }
 
 ///|

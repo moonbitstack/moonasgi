@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonasgi/testing"
 
 import {
@@ -59,9 +59,7 @@ pub async fn Client::put(Self, String, body? : Bytes, headers? : Array[(String, 
 pub async fn Client::request(Self, http_method~ : String, path~ : String, headers? : Array[(String, String)], body? : Bytes, http_version? : String, chunks? : Array[Bytes]) -> @client.TestResponse
 pub async fn[X] Client::websocket(Self, path~ : String, async (Session) -> X, headers? : Array[(String, String)], subprotocols? : Array[String]) -> X
 
-pub struct Communicator {
-  // private fields
-}
+type Communicator
 pub async fn Communicator::receive(Self, timeout? : Int32) -> @spec.Event
 pub async fn Communicator::receive_nothing(Self, timeout? : Int32) -> Bool
 pub async fn Communicator::send(Self, @spec.Event) -> Unit

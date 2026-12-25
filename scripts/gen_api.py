@@ -50,8 +50,9 @@ PACKAGES = [
 ]
 
 DECL = re.compile(
-    r"^pub(?:\((?:all|open)\))?\s+"
-    r"(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|trait|type)\s+"
+    r"^(?:pub(?:\((?:all|open)\))?\s+"
+    r"(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|trait|type)\s+|"
+    r"(struct)\s+)"
     r"([A-Za-z_][\w]*(?:::[A-Za-z_][\w]*)?)"
 )
 DERIVED = re.compile(
@@ -82,10 +83,11 @@ def docs_of(folder):
                 continue
             m = DECL.match(line)
             if m:
-                name = m.group(2)
+                kind = m.group(1) or m.group(2)
+                name = m.group(3)
                 if pending:
                     out[name] = pending
-                owner = name if m.group(1) in BLOCK and line.rstrip().endswith("{") else None
+                owner = name if kind in BLOCK and line.rstrip().endswith("{") else None
                 pending = []
                 continue
             if owner and line.startswith("}"):
@@ -112,6 +114,9 @@ def items_of(folder):
                 block = None
             continue
         if not line.startswith("pub"):
+            m = re.match(r"type\s+([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*$", line)
+            if m:
+                items.append(("type", m.group(1), line, None))
             continue
         m = re.match(r"pub(?:\((?:all|open)\))?\s+(struct|enum|suberror|trait)\s+(\w+)", line)
         if m and line.rstrip().endswith("{"):
