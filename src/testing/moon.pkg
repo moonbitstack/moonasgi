@@ -35,5 +35,6 @@ options(
     "client_test.mbt": [ "native", "wasm", "js" ],
     "communicator_test.mbt": [ "native", "wasm", "js" ],
     "session_test.mbt": [ "native", "wasm", "js" ],
+    "wt_test.mbt": [ "native", "wasm", "js" ],
   },
 )

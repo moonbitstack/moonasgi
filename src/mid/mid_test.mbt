@@ -216,7 +216,7 @@ async test "gzip: a large single body is compressed when gzip is accepted" {
 }
 
 ///|
-async test "gzip: small, unaccepted, already encoded, streamed and event-stream bodies pass" {
+async test "gzip: small, unaccepted, already encoded and event-stream bodies pass; streamed compresses" {
   let accept = [("accept-encoding", "gzip")]
   let cases : Array[(@spec.AsgiApp, Array[(String, String)])] = [
     (@mid.gzip.wrap(answering([b"tiny"])), accept),
@@ -225,7 +225,6 @@ async test "gzip: small, unaccepted, already encoded, streamed and event-stream 
       @mid.gzip.wrap(answering([big], headers=[("content-encoding", "br")])),
       accept,
     ),
-    (@mid.gzip.wrap(answering([big, big])), accept),
     (
       @mid.gzip.wrap(
         answering([big], headers=[("content-type", "text/event-stream")]),
@@ -241,6 +240,12 @@ async test "gzip: small, unaccepted, already encoded, streamed and event-stream 
     )
     assert_true(body(events).length() >= 4)
   }
+  let streamed = drive(
+    @mid.gzip.wrap(answering([big, big])),
+    http("GET", "/", accept),
+  )
+  assert_eq(value(start(streamed).1, "content-encoding"), Some("gzip"))
+  assert_eq(@gzip.gunzip(body(streamed)[:]), big + big)
   let lowered = @mid.Gzip::new(minimum=1).wrap(answering([b"tiny body"]))
   let (_, headers) = start(drive(lowered, http("GET", "/", accept)))
   assert_eq(value(headers, "content-encoding"), Some("gzip"))
@@ -406,6 +411,7 @@ fn reporting() -> @spec.AsgiApp {
     let (client, scheme) = match scope {
       Http(h) => (h.client, h.scheme)
       WebSocket(w) => (w.client, w.scheme)
+      WebTransport(wt) => (wt.client, wt.scheme)
       Lifespan(_) => (None, "")
     }
     let who = match client {

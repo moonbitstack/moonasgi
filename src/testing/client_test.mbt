@@ -481,6 +481,7 @@ async test "a websocket handshake carries the jar's cookies" {
     let headers = match scope {
       Http(h) => h.headers
       WebSocket(w) => w.headers
+      WebTransport(wt) => wt.headers
       Lifespan(_) => []
     }
     let cookie = headers

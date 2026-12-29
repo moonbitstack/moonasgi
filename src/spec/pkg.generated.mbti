@@ -53,6 +53,7 @@ pub fn AsgiVersion::lifespan() -> Self
 pub fn AsgiVersion::not_equal(Self, Self) -> Bool
 pub fn AsgiVersion::to_json(Self) -> @json.Json
 pub fn AsgiVersion::websocket() -> Self
+pub fn AsgiVersion::webtransport() -> Self
 pub impl @json.ToJson for AsgiVersion
 
 #derive(Eq, @debug.Debug)
@@ -61,10 +62,11 @@ pub(all) enum Event {
   HttpDisconnect
   HttpResponseStart(status~ : Int32, headers~ : Array[(String, String)], trailers~ : Bool)
   HttpResponseBody(body~ : Bytes, more_body~ : Bool)
+  HttpResponseInformational(status~ : Int32, headers~ : Array[(String, String)])
   HttpResponseTrailers(headers~ : Array[(String, String)], more_trailers~ : Bool)
   HttpResponsePush(path~ : String, headers~ : Array[(String, String)])
   HttpResponsePathSend(path~ : String)
-  HttpResponseZeroCopySend(fd~ : Int32, offset~ : Int32?, count~ : Int32?, more_body~ : Bool)
+  HttpResponseZeroCopySend(fd~ : Int32, offset~ : Int64?, count~ : Int64?, more_body~ : Bool)
   HttpResponseDebug(info~ : @json.Json)
   HttpResponseEarlyHint(links~ : Array[String])
   WebSocketConnect
@@ -76,6 +78,15 @@ pub(all) enum Event {
   WebSocketClose(code~ : Int32, reason~ : String)
   WebSocketHttpResponseStart(status~ : Int32, headers~ : Array[(String, String)], trailers~ : Bool)
   WebSocketHttpResponseBody(body~ : Bytes, more_body~ : Bool)
+  WebTransportConnect
+  WebTransportAccept
+  WebTransportReject(status~ : Int32, headers~ : Array[(String, String)])
+  WebTransportStreamReceive(stream~ : Int64, data~ : Bytes, more_body~ : Bool)
+  WebTransportStreamSend(stream~ : Int64, data~ : Bytes, more_body~ : Bool)
+  WebTransportStreamReset(stream~ : Int64, code~ : Int64)
+  WebTransportDatagramReceive(data~ : Bytes)
+  WebTransportDatagramSend(data~ : Bytes)
+  WebTransportClose(code~ : Int64, reason~ : String)
   LifespanStartup
   LifespanShutdown
   LifespanStartupComplete
@@ -99,17 +110,21 @@ pub(all) struct Extensions {
   http_response_pathsend : Bool
   http_response_zerocopysend : Bool
   http_response_early_hint : Bool
+  http_response_informational : Bool
   http_response_debug : Bool
   websocket_http_response : Bool
+  webtransport : Bool
   custom : Map[String, @json.Json]
 }
 pub fn Extensions::enable(Self, String, value? : @json.Json) -> Self
 pub fn Extensions::enable_debug(Self) -> Self
 pub fn Extensions::enable_early_hint(Self) -> Self
+pub fn Extensions::enable_informational(Self) -> Self
 pub fn Extensions::enable_pathsend(Self) -> Self
 pub fn Extensions::enable_push(Self) -> Self
 pub fn Extensions::enable_trailers(Self) -> Self
 pub fn Extensions::enable_websocket_http_response(Self) -> Self
+pub fn Extensions::enable_webtransport(Self) -> Self
 pub fn Extensions::enable_zerocopysend(Self) -> Self
 pub fn Extensions::equal(Self, Self) -> Bool
 pub fn Extensions::get(Self, String) -> @json.Json?
@@ -148,6 +163,8 @@ pub(all) struct HttpScope {
   state : Map[String, @json.Json]
 }
 pub fn HttpScope::from_h2_headers(Array[(String, String)], http_version? : String, root_path? : String, client? : (String, Int32), server? : (String, Int32?), extensions? : Extensions, asgi? : AsgiVersion, state? : Map[String, @json.Json]) -> Result[Self, Http2HeaderError]
+#alias("_[_]")
+pub fn HttpScope::get_header(Self, String) -> String?
 pub fn HttpScope::new(http_method~ : String, path~ : String, http_version? : String, scheme? : String, raw_path? : Bytes, query_string? : Bytes, root_path? : String, headers? : Array[(String, String)], client? : (String, Int32), server? : (String, Int32?), asgi? : AsgiVersion, extensions? : Extensions, state? : Map[String, @json.Json]) -> Self
 pub fn HttpScope::to_json(Self) -> @json.Json
 pub impl @json.ToJson for HttpScope
@@ -164,6 +181,7 @@ pub(all) enum Scope {
   Http(HttpScope)
   WebSocket(WebSocketScope)
   Lifespan(LifespanScope)
+  WebTransport(WebTransportScope)
 }
 pub fn Scope::to_json(Self) -> @json.Json
 pub impl @json.ToJson for Scope
@@ -197,10 +215,32 @@ pub(all) struct WebSocketScope {
   extensions : Extensions
   state : Map[String, @json.Json]
 }
+#alias("_[_]")
+pub fn WebSocketScope::get_header(Self, String) -> String?
 pub fn WebSocketScope::new(path~ : String, http_version? : String, scheme? : String, raw_path? : Bytes, query_string? : Bytes, root_path? : String, headers? : Array[(String, String)], client? : (String, Int32), server? : (String, Int32?), subprotocols? : Array[String], asgi? : AsgiVersion, extensions? : Extensions, state? : Map[String, @json.Json]) -> Self
 pub fn WebSocketScope::select_subprotocol(Self, Array[String]) -> String?
 pub fn WebSocketScope::to_json(Self) -> @json.Json
 pub impl @json.ToJson for WebSocketScope
+
+pub(all) struct WebTransportScope {
+  http_version : String
+  scheme : String
+  path : String
+  raw_path : Bytes?
+  query_string : Bytes
+  root_path : String
+  headers : Array[(String, String)]
+  client : (String, Int32)?
+  server : (String, Int32?)?
+  asgi : AsgiVersion
+  extensions : Extensions
+  state : Map[String, @json.Json]
+}
+#alias("_[_]")
+pub fn WebTransportScope::get_header(Self, String) -> String?
+pub fn WebTransportScope::new(path~ : String, http_version? : String, scheme? : String, raw_path? : Bytes, query_string? : Bytes, root_path? : String, headers? : Array[(String, String)], client? : (String, Int32), server? : (String, Int32?), asgi? : AsgiVersion, extensions? : Extensions, state? : Map[String, @json.Json]) -> Self
+pub fn WebTransportScope::to_json(Self) -> @json.Json
+pub impl @json.ToJson for WebTransportScope
 
 // Type aliases
 pub type AsgiApp = async (Scope, async () -> Event, async (Event) -> Unit) -> Unit

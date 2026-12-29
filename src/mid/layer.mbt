@@ -59,6 +59,14 @@ fn view(scope : @spec.Scope) -> View? {
         target: target(w.root_path, w.path, w.query_string),
         server: w.server,
       })
+    WebTransport(wt) =>
+      Some({
+        websocket: false,
+        scheme: wt.scheme,
+        headers: wt.headers,
+        target: target(wt.root_path, wt.path, wt.query_string),
+        server: wt.server,
+      })
     Lifespan(_) => None
   }
 }

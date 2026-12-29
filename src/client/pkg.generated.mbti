@@ -7,6 +7,7 @@ import {
   "moonbitstack/moonasgi/http",
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/ws",
+  "moonbitstack/moonasgi/wt",
 }
 
 // Values
@@ -47,6 +48,7 @@ pub fn TestClient::put(Self, String, body? : Bytes, headers? : Array[(String, St
 pub fn TestClient::request(Self, http_method~ : String, path~ : String, headers? : Array[(String, String)], body? : Bytes, http_version? : String, chunks? : Array[Bytes]) -> TestResponse
 pub fn TestClient::websocket(Self, path~ : String, handler~ : @ws.WebSocketHandler, send? : Array[@ws.WsMessage], headers? : Array[(String, String)], subprotocols? : Array[String], disconnect? : Int32?) -> WsTestSession
 pub fn TestClient::websocket_app(Self, path~ : String, app~ : (@spec.WebSocketScope, Array[@spec.Event]) -> Array[@spec.Event], send? : Array[@ws.WsMessage], headers? : Array[(String, String)], subprotocols? : Array[String], disconnect? : Int32?) -> WsTestSession
+pub fn TestClient::webtransport(Self, path~ : String, handler~ : @wt.WebTransportHandler, send? : Array[@wt.WtStreamEvent], headers? : Array[(String, String)], close? : (Int64, String)) -> WtTestSession
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TestResponse {
@@ -59,6 +61,7 @@ pub(all) struct TestResponse {
   zerocopysend : ZeroCopySend?
   debug : Array[@json.Json]
   early_hints : Array[Array[String]]
+  informational : Array[(Int32, Array[(String, String)])]
 }
 pub fn TestResponse::equal(Self, Self) -> Bool
 pub fn TestResponse::header(Self, String) -> String?
@@ -86,10 +89,26 @@ pub fn WsTestSession::texts(Self) -> Array[String]
 pub fn WsTestSession::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) struct WtTestSession {
+  accepted : Bool
+  rejected_status : Int32?
+  rejected_headers : Array[(String, String)]
+  streams : Array[(Int64, Bytes, Bool)]
+  resets : Array[(Int64, Int64)]
+  datagrams : Array[Bytes]
+  closed : Bool
+  close_code : Int64?
+  close_reason : String?
+}
+pub fn WtTestSession::equal(Self, Self) -> Bool
+pub fn WtTestSession::not_equal(Self, Self) -> Bool
+pub fn WtTestSession::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ZeroCopySend {
   fd : Int32
-  offset : Int32?
-  count : Int32?
+  offset : Int64?
+  count : Int64?
 }
 pub fn ZeroCopySend::equal(Self, Self) -> Bool
 pub fn ZeroCopySend::not_equal(Self, Self) -> Bool

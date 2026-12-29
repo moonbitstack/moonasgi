@@ -49,6 +49,7 @@ fn named(name : String) -> @spec.AsgiApp {
           }
         }
       WebSocket(_) => send(WebSocketClose(code=1000, reason=""))
+      WebTransport(_) => send(WebTransportReject(status=404, headers=[]))
     }
   }
 }

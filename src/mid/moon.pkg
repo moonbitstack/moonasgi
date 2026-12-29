@@ -11,10 +11,13 @@ import {
   "moonbitstack/moonbase/base64",
   "moonbitstack/mooncrypt/hash/sha1",
   "moonbitstack/mooncrypt/mac/hmac",
+  "moonbitstack/moonip",
   "moonbitstack/moonjson",
   "moonbitstack/moonregex",
   "moonbitstack/moonward",
+  "moonbitstack/moonzip/deflate",
   "moonbitstack/moonzip/gzip",
+  "moonbitstack/moonzip/zstd",
   "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
@@ -38,6 +41,7 @@ warnings = "-29"
 options(
   targets: {
     "mid_test.mbt": [ "native", "wasm", "js" ],
+    "govern_test.mbt": [ "native", "wasm", "js" ],
     "rate_test.mbt": [ "native", "wasm", "js" ],
     "session_test.mbt": [ "native", "wasm", "js" ],
     "auth_test.mbt": [ "native", "wasm", "js" ],

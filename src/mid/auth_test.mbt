@@ -6,6 +6,7 @@ fn bearer(tokens : Map[String, String]) -> @mid.BackendFn {
     let headers = match scope {
       Http(h) => h.headers
       WebSocket(w) => w.headers
+      WebTransport(wt) => wt.headers
       Lifespan(_) => []
     }
     for pair in headers {
@@ -94,6 +95,7 @@ async test "auth: both keys are on the scope, filled or null" {
     match scope {
       Http(h) => seen.push(h.state["user"])
       WebSocket(w) => seen.push(w.state["user"])
+      WebTransport(wt) => seen.push(wt.state["user"])
       Lifespan(l) => seen.push(l.state["user"])
     }
     seen.push(@mid.user(scope).unwrap_or(Json::null()))

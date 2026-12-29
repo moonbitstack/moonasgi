@@ -53,6 +53,19 @@ pub fn mount(
           }
           None => unmatched(fallback, scope, receive, send)
         }
+      WebTransport(wt) =>
+        match pick(prefixes, wt.path) {
+          Some((prefix, app)) => {
+            let scope : @spec.WebTransportScope = {
+              ..wt,
+              path: below(wt.path, prefix),
+              raw_path: strip_raw(wt.raw_path, prefix),
+              root_path: wt.root_path + prefix,
+            }
+            app(WebTransport(scope), receive, send)
+          }
+          None => unmatched(fallback, scope, receive, send)
+        }
     }
   }
 }
@@ -78,6 +91,7 @@ pub fn hosts(
     let headers = match scope {
       Http(hs) => hs.headers
       WebSocket(ws) => ws.headers
+      WebTransport(wt) => wt.headers
       Lifespan(ls) => return lifespan(all, ls, receive, send)
     }
     let host = host_of(headers)
@@ -194,6 +208,7 @@ async fn unmatched(
       send(HttpResponseBody(body=b"Not Found", more_body=false))
     }
     (None, WebSocket(_)) => send(WebSocketClose(code=1000, reason=""))
+    (None, WebTransport(_)) => send(WebTransportReject(status=404, headers=[]))
     (None, Lifespan(_)) => ()
   }
 }

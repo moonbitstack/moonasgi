@@ -33,14 +33,21 @@ pub async fn lifespan(
     while true {
       match receive() {
         LifespanStartup => {
+          let started : Array[Int32] = []
           for i in 0..<apps.length() {
             inboxes[i].put(LifespanStartup)
             match outboxes[i].get() {
               Some(LifespanStartupFailed(message~)) => {
+                // Roll back previously started apps in reverse order.
+                for j = started.length() - 1; j >= 0; j = j - 1 {
+                  let idx = started[j]
+                  inboxes[idx].put(LifespanShutdown)
+                  ignore(outboxes[idx].get())
+                }
                 send(LifespanStartupFailed(message~))
                 return
               }
-              Some(_) => ()
+              Some(_) => started.push(i)
               None => taking[i] = false
             }
           }

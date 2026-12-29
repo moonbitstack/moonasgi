@@ -6,6 +6,14 @@ pub fn clamp_status(Int32) -> Int32
 
 pub fn is_redirect(Int32) -> Bool
 
+pub fn law_asgi_http_phase_monotone(Int32, Int32) -> Int32
+
+pub fn law_mount_prefix_roundtrip(Int32, Int32, Int32) -> Bool
+
+pub fn law_wt_stream_id_direction(Int32) -> Bool
+
+pub fn law_zerocopy_span_no_overflow(Int64, Int64, Int64) -> Bool
+
 pub fn remaining_body_budget(Int32, Int32) -> Int32
 
 pub fn status_in_valid_range(Int32) -> Bool

@@ -2,16 +2,21 @@
 package "moonbitstack/moonasgi"
 
 import {
+  "moonbitlang/core/debug",
   "moonbitstack/moonasgi/client",
   "moonbitstack/moonasgi/conform",
   "moonbitstack/moonasgi/http",
   "moonbitstack/moonasgi/lifespan",
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/ws",
+  "moonbitstack/moonasgi/wt",
+  "moonbitstack/moonknob",
 }
 
 // Values
 pub fn compose(Array[((@http.Request) -> @http.Response) -> (@http.Request) -> @http.Response], (@http.Request) -> @http.Response) -> (@http.Request) -> @http.Response
+
+pub fn config_schema() -> @moonknob.KnobSchema
 
 pub fn double_to_single_callable((@spec.Scope) -> async (async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
 
@@ -55,13 +60,72 @@ pub fn validate_lifespan_replies(Array[@spec.Event]) -> @conform.EventOrderError
 
 pub fn validate_ws_response(Array[@spec.Event]) -> @conform.EventOrderError?
 
+pub fn validate_wt_events(Array[@spec.Event]) -> @conform.EventOrderError?
+
 pub fn ws_run(@ws.WebSocketHandler, @spec.Scope, Array[@spec.Event]) -> Array[@spec.Event]
 
 pub fn ws_run_app((@spec.WebSocketScope, Array[@spec.Event]) -> Array[@spec.Event], @spec.Scope, Array[@spec.Event]) -> Array[@spec.Event]
 
+pub fn wt_run(@wt.WebTransportHandler, @spec.Scope, Array[@spec.Event]) -> Array[@spec.Event]
+
+pub fn wt_run_app(@wt.WebTransportHandler) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
+
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AsgiConfig {
+  limits : Limits
+  enable_informational : Bool
+  enable_webtransport : Bool
+}
+pub fn AsgiConfig::default() -> Self
+pub fn AsgiConfig::equal(Self, Self) -> Bool
+pub fn AsgiConfig::not_equal(Self, Self) -> Bool
+pub fn AsgiConfig::resolve(preset? : Self, base? : Self, limits? : Limits, enable_informational? : Bool, enable_webtransport? : Bool, wins? : @moonknob.Wins) -> Self
+pub fn AsgiConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ClientConfig {
+  timeout_ms : Int32
+  follow_redirects : Bool
+  max_redirects : Int32
+  scheme : String
+}
+pub fn ClientConfig::default() -> Self
+pub fn ClientConfig::equal(Self, Self) -> Bool
+pub fn ClientConfig::not_equal(Self, Self) -> Bool
+pub fn ClientConfig::resolve(preset? : Self, base? : Self, timeout_ms? : Int32, follow_redirects? : Bool, max_redirects? : Int32, scheme? : String, wins? : @moonknob.Wins) -> Self
+pub fn ClientConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Limits {
+  max_body_bytes : Int64
+  max_header_count : Int32
+  max_redirects : Int32
+  timeout_ms : Int32
+}
+pub fn Limits::default() -> Self
+pub fn Limits::equal(Self, Self) -> Bool
+pub fn Limits::not_equal(Self, Self) -> Bool
+pub fn Limits::resolve(preset? : Self, base? : Self, max_body_bytes? : Int64, max_header_count? : Int32, max_redirects? : Int32, timeout_ms? : Int32, wins? : @moonknob.Wins) -> Self
+pub fn Limits::strict() -> Self
+pub fn Limits::to_repr(Self) -> @debug.Repr
+pub impl @moonknob.Mergeable for Limits
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MidConfig {
+  compress_minimum : Int32
+  compress_level : Int32
+  session_max_age : Int32
+  body_limit : Int32
+  timeout_ms : Int32
+}
+pub fn MidConfig::default() -> Self
+pub fn MidConfig::equal(Self, Self) -> Bool
+pub fn MidConfig::not_equal(Self, Self) -> Bool
+pub fn MidConfig::resolve(preset? : Self, base? : Self, compress_minimum? : Int32, compress_level? : Int32, session_max_age? : Int32, body_limit? : Int32, timeout_ms? : Int32, wins? : @moonknob.Wins) -> Self
+pub fn MidConfig::to_repr(Self) -> @debug.Repr
 
 // Type aliases
 pub type AsgiApp = async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
@@ -71,6 +135,8 @@ pub type AsgiAppInstance = async (async () -> @spec.Event, async (@spec.Event) -
 pub using @spec {type AsgiApplication}
 
 pub using @spec {type AsgiVersion}
+
+pub using @http {type AsyncStreamingResponse}
 
 pub using @conform {type ConformanceReport}
 
@@ -124,6 +190,10 @@ pub using @ws {type WebSocketHandler}
 
 pub using @spec {type WebSocketScope}
 
+pub using @wt {type WebTransportHandler}
+
+pub using @spec {type WebTransportScope}
+
 pub using @ws {type WsAccept}
 
 pub using @ws {type WsMessage}
@@ -131,6 +201,14 @@ pub using @ws {type WsMessage}
 pub using @ws {type WsSend}
 
 pub using @client {type WsTestSession}
+
+pub using @wt {type WtAccept}
+
+pub using @wt {type WtSend}
+
+pub using @wt {type WtStreamEvent}
+
+pub using @client {type WtTestSession}
 
 pub using @client {type ZeroCopySend}
 

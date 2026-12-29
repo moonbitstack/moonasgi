@@ -25,6 +25,17 @@ pub fn to_asgi((Request) -> Response) -> async (@spec.Scope, async () -> @spec.E
 // Errors
 
 // Types and methods
+pub(all) struct AsyncStreamingResponse {
+  status : Int32
+  headers : Array[(String, String)]
+  informational : Array[(Int32, Array[(String, String)])]
+  early_hints : Array[Array[String]]
+  produce : async (async (Bytes) -> Unit) -> Unit
+  trailers : Array[(String, String)]
+}
+pub fn AsyncStreamingResponse::new(produce~ : async (async (Bytes) -> Unit) -> Unit, status? : Int32, headers? : Array[(String, String)], informational? : Array[(Int32, Array[(String, String)])], early_hints? : Array[Array[String]], trailers? : Array[(String, String)]) -> Self
+pub async fn AsyncStreamingResponse::send_to(Self, async (@spec.Event) -> Unit) -> Unit
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Drain {
   Complete
@@ -43,8 +54,10 @@ pub(all) struct Request {
   headers : Array[(String, String)]
   body : Bytes
 }
+pub fn Request::body_view(Self) -> BytesView
 pub fn Request::equal(Self, Self) -> Bool
 pub fn Request::header(Self, String) -> String?
+pub fn Request::headers_all(Self, String) -> Array[String]
 pub fn Request::not_equal(Self, Self) -> Bool
 
 #derive(Eq)
@@ -68,10 +81,11 @@ pub(all) struct StreamingResponse {
   chunks : Array[Bytes]
   trailers : Array[(String, String)]
   early_hints : Array[Array[String]]
+  informational : Array[(Int32, Array[(String, String)])]
 }
 pub fn StreamingResponse::equal(Self, Self) -> Bool
 pub fn StreamingResponse::events(Self) -> Array[@spec.Event]
-pub fn StreamingResponse::new(chunks~ : Array[Bytes], status? : Int32, headers? : Array[(String, String)], trailers? : Array[(String, String)], early_hints? : Array[Array[String]]) -> Self
+pub fn StreamingResponse::new(chunks~ : Array[Bytes], status? : Int32, headers? : Array[(String, String)], trailers? : Array[(String, String)], early_hints? : Array[Array[String]], informational? : Array[(Int32, Array[(String, String)])]) -> Self
 pub fn StreamingResponse::not_equal(Self, Self) -> Bool
 
 // Type aliases

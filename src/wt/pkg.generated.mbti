@@ -1,0 +1,58 @@
+// Generated file, DON'T EDIT IT
+package "moonbitstack/moonasgi/wt"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/moonasgi/spec",
+}
+
+// Values
+pub fn wt_run(WebTransportHandler, @spec.Scope, Array[@spec.Event]) -> Array[@spec.Event]
+
+pub fn wt_run_app(WebTransportHandler) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
+
+// Errors
+
+// Types and methods
+pub(all) struct WebTransportHandler {
+  on_connect : (@spec.WebTransportScope) -> WtAccept
+  on_event : (WtStreamEvent) -> Array[WtSend]
+  on_close : (Int64, String) -> Unit
+}
+pub fn WebTransportHandler::echo() -> Self
+pub fn WebTransportHandler::new(on_connect~ : (@spec.WebTransportScope) -> WtAccept, on_event? : (WtStreamEvent) -> Array[WtSend], on_close? : (Int64, String) -> Unit) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WtAccept {
+  Accept
+  Reject(status~ : Int32, headers~ : Array[(String, String)])
+  Close(code~ : Int64, reason~ : String)
+}
+pub fn WtAccept::equal(Self, Self) -> Bool
+pub fn WtAccept::not_equal(Self, Self) -> Bool
+pub fn WtAccept::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WtSend {
+  SendStream(stream~ : Int64, data~ : Bytes, more_body~ : Bool)
+  ResetStream(stream~ : Int64, code~ : Int64)
+  SendDatagram(data~ : Bytes)
+  Close(code~ : Int64, reason~ : String)
+}
+pub fn WtSend::equal(Self, Self) -> Bool
+pub fn WtSend::not_equal(Self, Self) -> Bool
+pub fn WtSend::to_event(Self) -> @spec.Event
+pub fn WtSend::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WtStreamEvent {
+  Stream(stream~ : Int64, data~ : Bytes, more_body~ : Bool)
+  Datagram(data~ : Bytes)
+}
+pub fn WtStreamEvent::equal(Self, Self) -> Bool
+pub fn WtStreamEvent::not_equal(Self, Self) -> Bool
+pub fn WtStreamEvent::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

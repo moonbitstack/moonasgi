@@ -22,6 +22,7 @@ pub using @spec {
   type Send,
   type TlsExtension,
   type WebSocketScope,
+  type WebTransportScope,
   double_to_single_callable,
   guarantee_single_callable,
   headers_from_wire,
@@ -34,6 +35,7 @@ pub using @spec {
 
 ///|
 pub using @http {
+  type AsyncStreamingResponse,
   type Drain,
   type Handler,
   type Middleware,
@@ -61,6 +63,16 @@ pub using @ws {
 }
 
 ///|
+pub using @wt {
+  type WebTransportHandler,
+  type WtAccept,
+  type WtSend,
+  type WtStreamEvent,
+  wt_run,
+  wt_run_app,
+}
+
+///|
 pub using @lifespan {type LifespanHandler, type LifespanReply, run_lifespan}
 
 ///|
@@ -69,6 +81,7 @@ pub using @client {
   type TestClient,
   type TestResponse,
   type WsTestSession,
+  type WtTestSession,
   type ZeroCopySend,
 }
 
@@ -82,4 +95,5 @@ pub using @conform {
   validate_inbound,
   validate_lifespan_replies,
   validate_ws_response,
+  validate_wt_events,
 }

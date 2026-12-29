@@ -1,86 +1,4 @@
 ///|
-/// Why an outbound event stream is malformed. ASGI pins the order an application
-/// may emit messages in — a body before the response starts, a second start, a
-/// websocket frame before the handshake is accepted, and so on are all protocol
-/// violations. `validate_events` walks a stream and names the first violation it
-/// finds; a well-formed stream returns `None`. A server can run this over its own
-/// emissions to catch a buggy app early, and the conformance harness drives a
-/// negative table through it.
-#derive(Eq)
-pub(all) enum EventOrderError {
-  // HTTP response ordering.
-  BodyBeforeStart
-  DuplicateResponseStart
-  EarlyHintAfterStart
-  BodyAfterComplete
-  UnexpectedTrailers
-  TrailersBeforeBody
-  MissingResponseStart
-  IncompleteBody
-  MissingTrailers
-  EventAfterComplete
-  DebugAfterStart
-  DuplicateDebug
-  PushBeforeStart
-  PathSendMixedWithBody
-  IllegalResponseHeader
-  // WebSocket ordering.
-  FrameBeforeAccept
-  DuplicateAccept
-  EventAfterClose
-  DenialBodyBeforeStart
-  DenialAfterAccept
-  AcceptAfterDenial
-  IncompleteDenial
-  MissingHandshakeReply
-  // Lifespan ordering.
-  DuplicateLifespanReply
-  ShutdownBeforeStartup
-  // An event from the wrong message set for this scope (e.g. a websocket frame
-  // in an http response stream).
-  NonResponseEvent
-}
-
-///|
-/// A one-line human description of the violation, used in conformance failure
-/// names and server logs.
-pub fn EventOrderError::describe(self : EventOrderError) -> String {
-  match self {
-    BodyBeforeStart => "response body before http.response.start"
-    DuplicateResponseStart => "a second http.response.start"
-    EarlyHintAfterStart => "http.response.early_hint after the response started"
-    BodyAfterComplete => "a body message after the response was complete"
-    UnexpectedTrailers =>
-      "http.response.trailers when start did not promise them"
-    TrailersBeforeBody => "http.response.trailers before the body was complete"
-    MissingResponseStart => "stream ended with no http.response.start"
-    IncompleteBody => "stream ended before a final body (more_body was true)"
-    MissingTrailers => "start promised trailers but none were sent"
-    EventAfterComplete => "an event after the response was fully sent"
-    DebugAfterStart => "http.response.debug after http.response.start"
-    DuplicateDebug => "a second http.response.debug"
-    PushBeforeStart => "http.response.push before http.response.start"
-    PathSendMixedWithBody =>
-      "http.response.pathsend mixed with http.response.body"
-    IllegalResponseHeader =>
-      "a pseudo-header, or sec-websocket-protocol on an accept, in a response header list"
-    FrameBeforeAccept => "a websocket frame before websocket.accept"
-    DuplicateAccept => "a second websocket.accept"
-    EventAfterClose => "an event after the websocket was closed"
-    DenialBodyBeforeStart => "websocket.http.response.body before its start"
-    DenialAfterAccept =>
-      "websocket.http.response after the handshake was accepted"
-    AcceptAfterDenial => "websocket.accept after a denial response started"
-    IncompleteDenial => "a denial response with no final body"
-    MissingHandshakeReply =>
-      "the connect was never answered (accept/close/deny)"
-    DuplicateLifespanReply => "a second reply to the same lifespan phase"
-    ShutdownBeforeStartup => "a shutdown reply before the startup reply"
-    NonResponseEvent => "an event from the wrong message set for this scope"
-  }
-}
-
-///|
 /// Whether a response header list carries something the spec forbids there: an HTTP/2
 /// pseudo-header, which a server synthesises from the response itself and an
 /// application must never set.
@@ -125,6 +43,17 @@ pub fn validate_http_response(events : Array[@spec.Event]) -> EventOrderError? {
         if started {
           return Some(EarlyHintAfterStart)
         }
+      HttpResponseInformational(status~, headers~) => {
+        if started {
+          return Some(InformationalAfterStart)
+        }
+        if status < 100 || status > 199 {
+          return Some(InvalidInformationalStatus)
+        }
+        if has_pseudo_header(headers) {
+          return Some(IllegalResponseHeader)
+        }
+      }
       HttpResponseStart(trailers~, headers~, ..) => {
         if started {
           return Some(DuplicateResponseStart)
@@ -327,10 +256,53 @@ pub fn validate_lifespan_replies(
 }
 
 ///|
+/// Validate the outbound event stream an application emits for a WebTransport
+/// session: the connect must be answered with `WebTransportAccept`,
+/// `WebTransportReject`, or `WebTransportClose`; stream and datagram frames are
+/// only valid after acceptance; nothing may follow a close or rejection.
+pub fn validate_wt_events(events : Array[@spec.Event]) -> EventOrderError? {
+  let mut accepted = false
+  let mut closed = false
+  for ev in events {
+    if closed {
+      return Some(EventAfterClose)
+    }
+    match ev {
+      WebTransportAccept => {
+        if accepted {
+          return Some(DuplicateAccept)
+        }
+        accepted = true
+      }
+      WebTransportReject(headers~, ..) => {
+        if accepted {
+          return Some(DenialAfterAccept)
+        }
+        if has_pseudo_header(headers) {
+          return Some(IllegalResponseHeader)
+        }
+        closed = true
+      }
+      WebTransportStreamSend(..)
+      | WebTransportStreamReset(..)
+      | WebTransportDatagramSend(..) =>
+        if !accepted {
+          return Some(FrameBeforeAccept)
+        }
+      WebTransportClose(..) => closed = true
+      Other(..) => ()
+      _ => return Some(NonResponseEvent)
+    }
+  }
+  if !accepted && !closed {
+    return Some(MissingHandshakeReply)
+  }
+  None
+}
+
+///|
 /// Validate an outbound event stream against the ordering rules for its scope,
-/// dispatching to the http / websocket / lifespan validator. The public entry a
-/// server calls to check an application's emissions before writing them to the
-/// wire.
+/// dispatching to the http / websocket / webtransport / lifespan validator.
 pub fn validate_events(
   scope : @spec.Scope,
   events : Array[@spec.Event],
@@ -338,6 +310,7 @@ pub fn validate_events(
   match scope {
     Http(_) => validate_http_response(events)
     WebSocket(_) => validate_ws_response(events)
+    WebTransport(_) => validate_wt_events(events)
     Lifespan(_) => validate_lifespan_replies(events)
   }
 }
@@ -358,6 +331,3 @@ pub fn validate_inbound(event : @spec.Event) -> EventOrderError? {
     _ => None
   }
 }
-
-///|
-pub extend EventOrderError with Eq::{not_equal, equal}

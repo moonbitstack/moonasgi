@@ -15,6 +15,8 @@ pub let body_limit : BodyLimit
 
 pub fn client_address(@spec.Scope) -> String?
 
+pub let compress : Compress
+
 pub let cors : Cors
 
 pub let gzip : Gzip
@@ -59,6 +61,21 @@ pub fn BodyLimit::not_equal(Self, Self) -> Bool
 pub fn BodyLimit::to_repr(Self) -> @debug.Repr
 pub fn BodyLimit::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
 pub impl Layer for BodyLimit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Compress {
+  minimum : Int32
+  level : Int32
+  zstd : Bool
+  gzip : Bool
+  deflate : Bool
+}
+pub fn Compress::equal(Self, Self) -> Bool
+pub fn Compress::new(minimum? : Int32, level? : Int32, zstd? : Bool, gzip? : Bool, deflate? : Bool) -> Self
+pub fn Compress::not_equal(Self, Self) -> Bool
+pub fn Compress::to_repr(Self) -> @debug.Repr
+pub fn Compress::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
+pub impl Layer for Compress
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Cors {
@@ -149,6 +166,15 @@ pub fn RateLimitPolicy::equal(Self, Self) -> Bool
 pub fn RateLimitPolicy::not_equal(Self, Self) -> Bool
 pub fn RateLimitPolicy::to_repr(Self) -> @debug.Repr
 
+pub(all) struct RequestId {
+  header_name : String
+  state_key : String
+  generate : () -> String
+}
+pub fn RequestId::new(header_name? : String, state_key? : String, generate~ : () -> String) -> Self
+pub fn RequestId::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
+pub impl Layer for RequestId
+
 pub(all) struct ServerErrors {
   debug : Bool
   handler : ((Error) -> (Int32, Array[(String, String)], String))?
@@ -172,6 +198,7 @@ pub fn ServiceLimit::to_repr(Self) -> @debug.Repr
 
 pub(all) struct Sessions {
   secret : Bytes
+  secrets : Array[Bytes]
   cookie : String
   max_age : Int32?
   path : String
@@ -180,9 +207,17 @@ pub(all) struct Sessions {
   domain : String?
   clock : () -> Int64
 }
-pub fn Sessions::new(secret~ : Bytes, cookie? : String, max_age? : Int32?, path? : String, same_site? : String, https_only? : Bool, domain? : String, clock? : () -> Int64) -> Self
+pub fn Sessions::new(secret~ : Bytes, secrets? : Array[Bytes], cookie? : String, max_age? : Int32?, path? : String, same_site? : String, https_only? : Bool, domain? : String, clock? : () -> Int64) -> Self
 pub fn Sessions::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
 pub impl Layer for Sessions
+
+pub(all) struct Timeout {
+  timeout_ms : Int32
+  runner : async (Int32, async () -> Unit) -> Bool
+}
+pub fn Timeout::new(timeout_ms? : Int32, runner~ : async (Int32, async () -> Unit) -> Bool) -> Self
+pub fn Timeout::wrap(Self, async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit) -> async (@spec.Scope, async () -> @spec.Event, async (@spec.Event) -> Unit) -> Unit
+pub impl Layer for Timeout
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TrustedHosts {

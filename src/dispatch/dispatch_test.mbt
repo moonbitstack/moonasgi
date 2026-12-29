@@ -14,6 +14,7 @@ fn echo(name : String, log? : Array[String]) -> @spec.AsgiApp {
         )
       }
       WebSocket(_) => send(WebSocketClose(code=1000, reason=""))
+      WebTransport(_) => send(WebTransportReject(status=404, headers=[]))
       Lifespan(_) => {
         guard log is Some(log) else { return }
         while true {
@@ -116,7 +117,8 @@ async test "lifespan: one failed startup fails them all, with its message" {
     c.send(LifespanStartup)
     assert_true(c.receive() is LifespanStartupFailed(message="no database"))
   })
-  assert_eq(log, ["a up"])
+  // Startup failure triggers reverse-order compensating shutdown of started apps.
+  assert_eq(log, ["a up", "a down"])
 }
 
 ///|

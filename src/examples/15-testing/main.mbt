@@ -35,6 +35,7 @@ async fn tour() -> Unit {
           }
         }
       Http(h) if h.path == "/fail" => raise Failure::Failure("route /fail")
+      WebTransport(_) => send(WebTransportReject(status=404, headers=[]))
       Http(h) => {
         ignore(receive())
         let greeting = h.state.get("greeting").unwrap_or("none")

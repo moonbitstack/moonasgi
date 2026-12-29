@@ -18,6 +18,8 @@ pub fn validate_lifespan_replies(Array[@spec.Event]) -> EventOrderError?
 
 pub fn validate_ws_response(Array[@spec.Event]) -> EventOrderError?
 
+pub fn validate_wt_events(Array[@spec.Event]) -> EventOrderError?
+
 // Errors
 
 // Types and methods
@@ -36,6 +38,8 @@ pub(all) enum EventOrderError {
   BodyBeforeStart
   DuplicateResponseStart
   EarlyHintAfterStart
+  InformationalAfterStart
+  InvalidInformationalStatus
   BodyAfterComplete
   UnexpectedTrailers
   TrailersBeforeBody

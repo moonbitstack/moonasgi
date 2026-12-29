@@ -27,6 +27,7 @@ let signer_salt : Bytes = b"itsdangerous.Signer"
 /// verifies, and one that does have it can read every session it ever signed.
 pub(all) struct Sessions {
   secret : Bytes
+  secrets : Array[Bytes]
   cookie : String
   max_age : Int32?
   path : String
@@ -37,15 +38,11 @@ pub(all) struct Sessions {
 }
 
 ///|
-/// Build a `Sessions` layer around `secret`.
-///
-/// The defaults are the ones a web framework ships with: a cookie named
-/// `session`, good for fourteen days, `Path=/`, `SameSite=Lax`, not `Secure` (a
-/// server behind TLS that never answers over plain HTTP turns `https_only` on).
-/// `clock` is the current time in seconds since the epoch, `env.now` when it is
-/// not given; a test passes its own so a signed cookie it built by hand verifies.
+/// Build a `Sessions` layer around `secret` (and optional `secrets` list for
+/// zero-downtime key rotation: the first key signs, every key verifies).
 pub fn Sessions::new(
   secret~ : Bytes,
+  secrets~ : Array[Bytes] = [],
   cookie~ : String = "session",
   max_age~ : Int32? = Some(1_209_600),
   path~ : String = "/",
@@ -56,6 +53,7 @@ pub fn Sessions::new(
 ) -> Sessions {
   {
     secret,
+    secrets,
     cookie,
     max_age,
     path,
@@ -92,16 +90,18 @@ fn state_of(scope : @spec.Scope) -> Map[String, Json] {
   match scope {
     Http(h) => h.state
     WebSocket(w) => w.state
+    WebTransport(wt) => wt.state
     Lifespan(l) => l.state
   }
 }
 
 ///|
-/// The headers of an http or websocket scope; a lifespan run has none.
+/// The headers of an http, websocket, or webtransport scope; a lifespan run has none.
 fn scope_headers(scope : @spec.Scope) -> Array[(String, String)] {
   match scope {
     Http(h) => h.headers
     WebSocket(w) => w.headers
+    WebTransport(wt) => wt.headers
     Lifespan(_) => []
   }
 }
@@ -271,7 +271,17 @@ fn Sessions::unsign(self : Sessions, signed : String, now~ : Int64) -> String? {
     Some(at) => at
     None => return None
   }
-  if !same_bytes(base64url_decode(sig), self.mac(rest)) {
+  let provided = base64url_decode(sig)
+  let mut matched = same_bytes(provided, self.mac(rest))
+  if !matched {
+    for alt in self.secrets {
+      if same_bytes(provided, mac_with(alt, rest)) {
+        matched = true
+        break
+      }
+    }
+  }
+  if !matched {
     return None
   }
   let stamp = match base64url_int(rest[stamp_at + 1:]) {
@@ -289,18 +299,25 @@ fn Sessions::unsign(self : Sessions, signed : String, now~ : Int64) -> String? {
 /// The key the signature is made with: `SHA1(salt ‖ "signer" ‖ secret)`, the
 /// derivation itsdangerous calls `django-concat`. Deriving it rather than signing
 /// with the secret itself keeps one secret usable by several signers.
-fn Sessions::key(self : Sessions) -> Bytes {
+fn key_for(secret : Bytes) -> Bytes {
   let buf = Buffer()
   buf.write_bytesview(signer_salt[:])
   buf.write_bytesview(b"signer"[:])
-  buf.write_bytesview(self.secret[:])
+  buf.write_bytesview(secret[:])
   @sha1.hash(buf.to_bytes())
 }
 
 ///|
-/// The HMAC-SHA1 of `value` under this layer's key.
+fn mac_with(secret : Bytes, value : StringView) -> Bytes {
+  @hmac.mac(key_for(secret)[:], @utf8.encode(value)[:], fn() {
+    @sha1.Hasher::new()
+  })
+}
+
+///|
+/// The HMAC-SHA1 of `value` under this layer's primary key.
 fn Sessions::mac(self : Sessions, value : StringView) -> Bytes {
-  @hmac.mac(self.key()[:], @utf8.encode(value)[:], fn() { @sha1.Hasher::new() })
+  mac_with(self.secret, value)
 }
 
 ///|

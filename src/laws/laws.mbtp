@@ -1,3 +1,7 @@
 predicate valid_http_status(code : Int) {
   code >= 100 && code <= 599
 }
+
+predicate valid_http_phase(phase : Int) {
+  phase >= 0 && phase <= 4
+}

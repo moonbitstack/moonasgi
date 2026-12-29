@@ -7,6 +7,7 @@ import {
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/http",
   "moonbitstack/moonasgi/ws",
+  "moonbitstack/moonasgi/wt",
   "moonbitstack/moonjson",
   "moonbitlang/core/encoding/utf8",
 }

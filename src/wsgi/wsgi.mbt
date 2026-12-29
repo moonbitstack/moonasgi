@@ -31,6 +31,7 @@ pub fn to_asgi(app : WsgiApp) -> @spec.AsgiApp {
     match scope {
       Http(hs) => serve(app, hs, receive, send)
       WebSocket(_) => send(WebSocketClose(code=1000, reason=""))
+      WebTransport(_) => send(WebTransportReject(status=404, headers=[]))
       Lifespan(_) =>
         while true {
           match receive() {

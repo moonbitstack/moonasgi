@@ -1,15 +1,10 @@
 ///|
-/// The client and scheme a reverse proxy saw, put back in the scope, by
-/// `X-Forwarded-For` / `X-Forwarded-Proto` or by RFC 7239's `Forwarded`. Only a
-/// request from an address in
-/// `trusted` is rewritten, since anyone else could claim any address; `"*"`
-/// trusts every peer.
+/// Reverse-proxy header restoration middleware using `@moonip` CIDR prefixes.
 ///
-/// `X-Forwarded-For` gives the client: the rightmost address that is not
-/// trusted, every proxy before it having appended its own; when all are
-/// trusted, the leftmost. `X-Forwarded-Proto` gives the scheme, `http` or
-/// `https` (`ws` or `wss` for a WebSocket). Without either header, the
-/// `Forwarded` header is read the same way through its `for` and `proto`.
+/// Only requests from a peer matching `trusted` (IPv4/IPv6 CIDR such as
+/// `"127.0.0.0/8"`, `"10.0.0.0/8"`, `"::1/128"`, single IP, or `"*"`) are
+/// rewritten. `X-Forwarded-For` and RFC 7239 `Forwarded` hops are stripped from
+/// right to left so a client cannot spoof the leftmost entry.
 #derive(Eq, Debug)
 pub(all) struct ProxyHeaders {
   trusted : Array[String]
@@ -22,8 +17,8 @@ pub extend ProxyHeaders with Eq::{equal, not_equal}
 pub extend ProxyHeaders with Debug::{to_repr}
 
 ///|
-/// The default: only a proxy on the same machine is believed.
-pub let proxy_headers : ProxyHeaders = { trusted: ["127.0.0.1"], }
+/// Default: trust loopback proxies on IPv4 and IPv6.
+pub let proxy_headers : ProxyHeaders = { trusted: ["127.0.0.1", "::1"], }
 
 ///|
 pub fn ProxyHeaders::new(
@@ -34,11 +29,46 @@ pub fn ProxyHeaders::new(
 
 ///|
 fn ProxyHeaders::trusts(self : ProxyHeaders, host : String) -> Bool {
-  self.trusted.contains("*") || self.trusted.contains(host)
+  let clean = address(host.trim(chars=" ").to_owned())
+  let parsed_ip : @moonip.Addr? = try Some(@moonip.Addr::parse(clean)) catch {
+    _ => None
+  } noraise {
+    ip => ip
+  }
+  for entry in self.trusted {
+    if entry == "*" || entry == clean {
+      return true
+    }
+    if parsed_ip is Some(ip) {
+      if entry.contains("/") {
+        let pfx : @moonip.Prefix? = try
+          Some(@moonip.Prefix::parse(entry, strict=false))
+        catch {
+          _ => None
+        } noraise {
+          p => p
+        }
+        if pfx is Some(p) && p.contains(ip) {
+          return true
+        }
+      } else {
+        let trusted_ip : @moonip.Addr? = try
+          Some(@moonip.Addr::parse(entry))
+        catch {
+          _ => None
+        } noraise {
+          t => t
+        }
+        if trusted_ip is Some(t) && t == ip {
+          return true
+        }
+      }
+    }
+  }
+  false
 }
 
 ///|
-/// The client and the scheme the headers name, each `None` when they name none.
 fn ProxyHeaders::forwarded(
   self : ProxyHeaders,
   headers : Array[(String, String)],
@@ -46,9 +76,11 @@ fn ProxyHeaders::forwarded(
   let fors = list(headers, "x-forwarded-for")
   let protos = list(headers, "x-forwarded-proto")
   if !fors.is_empty() || !protos.is_empty() {
-    return (self.pick(fors).map(p => p.0), protos.get(0))
+    let picked = self.pick(fors).map(p => address(p.0))
+    let proto = protos.get(protos.length() - 1)
+    return (picked, proto)
   }
-  // RFC 7239: each element is one hop, `for=…;proto=…`, the client's first.
+  // RFC 7239: each element is one hop, `for=…;proto=…`.
   let hops = list(headers, "forwarded").map(element => {
     let fields : Map[String, String] = Map([])
     for pair in element.split(";") {
@@ -67,8 +99,8 @@ fn ProxyHeaders::forwarded(
 }
 
 ///|
-/// The client among `chain` and its position: the rightmost untrusted entry,
-/// or the leftmost when every entry is trusted.
+/// Right-to-left walk returning the rightmost untrusted hop, or leftmost if all
+/// hops are trusted.
 fn ProxyHeaders::pick(
   self : ProxyHeaders,
   chain : Array[String],
@@ -86,7 +118,6 @@ fn ProxyHeaders::pick(
 }
 
 ///|
-/// Every comma-separated entry of every header named `name`, trimmed.
 fn list(headers : Array[(String, String)], name : String) -> Array[String] {
   let out = []
   for h in headers {
@@ -103,7 +134,7 @@ fn list(headers : Array[(String, String)], name : String) -> Array[String] {
 }
 
 ///|
-/// A `Forwarded` node without its port and IPv6 brackets.
+/// Strip IPv6 brackets and optional port from a `Forwarded` node.
 fn address(node : String) -> String {
   if node.has_prefix("[") {
     match node.find("]") {
@@ -156,6 +187,18 @@ pub impl Layer for ProxyHeaders with fn wrap(self, app) {
             ws.client
           },
           scheme: scheme_for(proto, true).unwrap_or(ws.scheme),
+        })
+      }
+      WebTransport(wt) if wt.client is Some((peer, _)) && self.trusts(peer) => {
+        let (client, proto) = self.forwarded(wt.headers)
+        @spec.Scope::WebTransport({
+          ..wt,
+          client: if client is Some(c) {
+            Some((c, 0))
+          } else {
+            wt.client
+          },
+          scheme: scheme_for(proto, false).unwrap_or(wt.scheme),
         })
       }
       other => other

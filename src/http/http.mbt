@@ -23,75 +23,6 @@ pub(all) struct Response {
 }
 
 ///|
-/// A streamed outbound response: the status line, headers, an ordered list of
-/// body `chunks` each emitted as its own `HttpResponseBody`, and optional
-/// trailing `trailers`. Models ASGI response streaming (multiple body messages
-/// with `more_body: true`) and the `http.response.trailers` extension without
-/// an async transport. `events` lowers it to the exact event sequence a server
-/// would send. `early_hints` (the `http.response.early_hint` extension) are the
-/// `103 Early Hints` messages emitted ahead of the final response, each element
-/// a list of `Link` header values.
-#derive(Eq)
-pub(all) struct StreamingResponse {
-  status : Int32
-  headers : Array[(String, String)]
-  chunks : Array[Bytes]
-  trailers : Array[(String, String)]
-  early_hints : Array[Array[String]]
-}
-
-///|
-/// Build a `StreamingResponse`. `status` defaults to `200`, `headers`,
-/// `trailers` and `early_hints` to empty; `chunks` is the ordered body, each
-/// element becoming one `HttpResponseBody` frame.
-pub fn StreamingResponse::new(
-  chunks~ : Array[Bytes],
-  status~ : Int32 = 200,
-  headers~ : Array[(String, String)] = [],
-  trailers~ : Array[(String, String)] = [],
-  early_hints~ : Array[Array[String]] = [],
-) -> StreamingResponse {
-  { status, headers, chunks, trailers, early_hints, }
-}
-
-///|
-/// Lower a streamed response to the outbound events a server sends: one
-/// `HttpResponseEarlyHint` per early-hint message (before the response starts),
-/// then an `HttpResponseStart` (with `trailers` set when any are present), then
-/// one `HttpResponseBody` per chunk — `more_body: true` on all but the last —
-/// and, if there are trailers, a terminating `HttpResponseTrailers`. An empty
-/// `chunks` still yields a single empty final body, so the stream is always
-/// well-formed.
-pub fn StreamingResponse::events(
-  self : StreamingResponse,
-) -> Array[@spec.Event] {
-  let has_trailers = self.trailers.length() > 0
-  let out : Array[@spec.Event] = []
-  for links in self.early_hints {
-    out.push(HttpResponseEarlyHint(links~))
-  }
-  out.push(
-    HttpResponseStart(
-      status=self.status,
-      headers=self.headers,
-      trailers=has_trailers,
-    ),
-  )
-  if self.chunks.length() == 0 {
-    out.push(HttpResponseBody(body=b"", more_body=false))
-  } else {
-    for i = 0; i < self.chunks.length(); i = i + 1 {
-      let last = i == self.chunks.length() - 1
-      out.push(HttpResponseBody(body=self.chunks[i], more_body=!last))
-    }
-  }
-  if has_trailers {
-    out.push(HttpResponseTrailers(headers=self.trailers, more_trailers=false))
-  }
-  out
-}
-
-///|
 /// The ergonomic request→response function most handlers are written as. The
 /// synchronous sugar the suite lifts onto `@spec.AsgiApp` at the server boundary.
 pub type Handler = (Request) -> Response
@@ -121,12 +52,32 @@ pub fn Response::new(
 /// Look up the first header matching `name`, following ASGI's lowercased-name
 /// convention.
 pub fn Request::header(self : Request, name : String) -> String? {
+  let needle = name.to_lower()
   for pair in self.headers {
-    if pair.0 == name {
+    if pair.0.to_lower() == needle {
       return Some(pair.1)
     }
   }
   None
+}
+
+///|
+/// Return every header value matching `name` (case-insensitive), in arrival order.
+pub fn Request::headers_all(self : Request, name : String) -> Array[String] {
+  let needle = name.to_lower()
+  let out : Array[String] = []
+  for pair in self.headers {
+    if pair.0.to_lower() == needle {
+      out.push(pair.1)
+    }
+  }
+  out
+}
+
+///|
+/// Zero-copy view over the request body bytes.
+pub fn Request::body_view(self : Request) -> BytesView {
+  self.body[:]
 }
 
 ///|
@@ -366,9 +317,6 @@ pub extend Response with Eq::{not_equal, equal}
 
 ///|
 pub extend Drain with Debug::{to_repr}
-
-///|
-pub extend StreamingResponse with Eq::{not_equal, equal}
 
 ///|
 pub extend Drain with Eq::{not_equal, equal}

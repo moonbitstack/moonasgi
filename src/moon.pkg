@@ -7,9 +7,11 @@ import {
   "moonbitstack/moonasgi/spec",
   "moonbitstack/moonasgi/http",
   "moonbitstack/moonasgi/ws",
+  "moonbitstack/moonasgi/wt",
   "moonbitstack/moonasgi/lifespan",
   "moonbitstack/moonasgi/client",
   "moonbitstack/moonasgi/conform",
+  "moonbitstack/moonknob",
 }
 
 import {
