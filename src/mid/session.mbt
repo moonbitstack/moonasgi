@@ -184,7 +184,7 @@ fn Sessions::read(
     text => text
   }
   match
-    (try @moonjson.loads(text, @moonjson.strict) catch {
+    (try @moonjson.loads(text, flavor=@moonjson.strict) catch {
       _ => return Map([])
     } noraise {
       value => value

@@ -74,8 +74,9 @@ pub async fn Session::receive_bytes(self : Session, timeout? : Int32) -> Bytes {
 /// The next message parsed as JSON; text or binary.
 pub async fn Session::receive_json(self : Session, timeout? : Int32) -> Json {
   match self.receive(timeout?) {
-    Text(text) => @moonjson.loads(text, @moonjson.strict)
-    Binary(bytes) => @moonjson.loads(@utf8.decode(bytes), @moonjson.strict)
+    Text(text) => @moonjson.loads(text, flavor=@moonjson.strict)
+    Binary(bytes) =>
+      @moonjson.loads(@utf8.decode(bytes), flavor=@moonjson.strict)
   }
 }
 

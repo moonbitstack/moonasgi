@@ -84,7 +84,7 @@ pub fn TestResponse::text(self : TestResponse) -> String {
 /// unquoted keys are not JSON. Raises `@moonjson.Refused` if the body is not
 /// valid JSON, mirroring a real client's `.json()`.
 pub fn TestResponse::json(self : TestResponse) -> Json raise {
-  @moonjson.loads(@utf8.decode_lossy(self.body[:]), @moonjson.strict)
+  @moonjson.loads(@utf8.decode_lossy(self.body[:]), flavor=@moonjson.strict)
 }
 
 ///|

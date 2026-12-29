@@ -1,6 +1,6 @@
 name = "moonbitstack/moonasgi"
 
-version = "0.15.4"
+version = "0.15.5"
 
 readme = "README.md"
 
@@ -52,14 +52,14 @@ description = "ASGI 3.0 for MoonBit: the interface between servers and framework
 
 import {
   "moonbitlang/async@0.22.11",
-  "moonbitstack/moonbase@0.8.0",
-  "moonbitstack/mooncrypt@0.8.0",
-  "moonbitstack/moondate@0.4.0",
+  "moonbitstack/moonbase@0.9.0",
+  "moonbitstack/mooncrypt@0.9.0",
+  "moonbitstack/moondate@0.6.0",
   "moonbitstack/moonhttp@0.19.1",
-  "moonbitstack/moonjson@0.7.0",
-  "moonbitstack/moonregex@0.3.0",
-  "moonbitstack/moonsync@0.3.2",
-  "moonbitstack/moonurl@0.4.2",
-  "moonbitstack/moonward@0.4.2",
-  "moonbitstack/moonzip@0.8.1",
+  "moonbitstack/moonjson@0.8.0",
+  "moonbitstack/moonregex@0.4.0",
+  "moonbitstack/moonsync@0.4.0",
+  "moonbitstack/moonurl@0.5.0",
+  "moonbitstack/moonward@0.5.0",
+  "moonbitstack/moonzip@0.9.0",
 }
