@@ -8,6 +8,12 @@ pub fn is_redirect(Int32) -> Bool
 
 pub fn law_asgi_http_phase_monotone(Int32, Int32) -> Int32
 
+pub fn law_asgi_lifespan_phase_monotone(Int32, Int32) -> Int32
+
+pub fn law_asgi_session_frame_only_when_open(Int32) -> Bool
+
+pub fn law_asgi_trailers_after_body(Bool, Bool, Bool) -> Bool
+
 pub fn law_mount_prefix_roundtrip(Int32, Int32, Int32) -> Bool
 
 pub fn law_wt_stream_id_direction(Int32) -> Bool

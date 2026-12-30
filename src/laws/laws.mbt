@@ -113,3 +113,54 @@ pub fn law_wt_stream_id_direction(
   let kind = stream_id % 4
   kind >= 0 && kind <= 3
 }
+
+///|
+/// Lifespan 2.0 monotone lifecycle transition:
+/// 0 = Init, 1 = Starting, 2 = Running, 3 = ShuttingDown, 4 = Stopped, 5 = Failed.
+/// Transitions never move backwards and terminal states (4, 5) remain absorbing.
+pub fn law_asgi_lifespan_phase_monotone(
+  current : Int32,
+  target : Int32,
+) -> Int32 where {
+  proof_require: valid_lifespan_phase(current) && valid_lifespan_phase(target),
+  proof_ensure: r => {
+    r >= current &&
+    valid_lifespan_phase(r) &&
+    ((current != 4 && current != 5) || r == current)
+  },
+} {
+  if current == 4 || current == 5 {
+    current
+  } else if target >= current {
+    target
+  } else {
+    current
+  }
+}
+
+///|
+/// HTTP `http.response.trailers` emission invariant: trailers may be emitted only
+/// when promised by `HttpResponseStart`, after the body terminates, and before
+/// a prior terminal trailers frame closes the trailer section.
+pub fn law_asgi_trailers_after_body(
+  trailers_promised : Bool,
+  body_done : Bool,
+  trailers_done : Bool,
+) -> Bool where {
+  proof_ensure: r => !r || (trailers_promised && body_done && !trailers_done),
+} {
+  trailers_promised && body_done && !trailers_done
+}
+
+///|
+/// WebSocket / WebTransport session frame gating:
+/// 0 = Connecting, 1 = Open, 2 = Closed, 3 = Rejected.
+/// Data frames are permitted exclusively in the Open state.
+pub fn law_asgi_session_frame_only_when_open(
+  phase : Int32,
+) -> Bool where {
+  proof_require: valid_session_phase(phase),
+  proof_ensure: r => (r && phase == 1) || (!r && phase != 1),
+} {
+  phase == 1
+}
